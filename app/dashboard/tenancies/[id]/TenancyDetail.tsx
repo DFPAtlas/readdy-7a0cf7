@@ -7,7 +7,6 @@ import { supabase } from "@/lib/supabaseClient";
 import { isDemoAccount } from "@/lib/demoMode";
 import { sendPortalInvite } from "@/lib/portalInvites";
 import { tenancies, tenancyStatusBadge, tenancyStatusLabel, portalStatusBadge, portalStatusLabel, TenancyRecord } from "../TenanciesData";
-import { reportLoadError } from "@/lib/loadError";
 
 const tabs = [
   { id: "overview", label: "Overview", icon: "ri-dashboard-line" },
@@ -98,8 +97,7 @@ async function loadLiveTenancy(tenancyId: string) {
   const prop: any = propRes.data;
   let landlord: any = null;
   if (prop?.landlord_id) {
-    const { data, error: dataLoadError } = await supabase.from("landlords").select("id, display_name, email").eq("id", prop.landlord_id).maybeSingle();
-    reportLoadError("TenancyDetail:data", dataLoadError);
+    const { data } = await supabase.from("landlords").select("id, display_name, email").eq("id", prop.landlord_id).maybeSingle();
     landlord = data;
   }
 
@@ -369,8 +367,8 @@ export default function TenancyDetail({ tenancyId }: { tenancyId: string }) {
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="text-2xl font-bold text-[#3A3F3A]">{tenancy.ref}</h1>
-                <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${tenancyStatusBadge[tenancy.status]}`}>
-                  {tenancyStatusLabel[tenancy.status]}
+                <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${tenancyStatusBadge[tenancy.status] || tenancyStatusBadge.active}`}>
+                  {tenancyStatusLabel[tenancy.status] || "Active"}
                 </span>
               </div>
               <p className="text-sm text-[#687068] mt-1">{tenancy.propertyName} · {tenancy.propertyAddress}</p>
@@ -547,7 +545,7 @@ export default function TenancyDetail({ tenancyId }: { tenancyId: string }) {
                   {[
                     { label: "Email", value: tenancy.tenantEmail || "—" },
                     { label: "Phone", value: tenancy.tenantPhone || "—" },
-                    { label: "Tenancy Status", value: tenancyStatusLabel[tenancy.status] },
+                    { label: "Tenancy Status", value: tenancyStatusLabel[tenancy.status] || "—" },
                     { label: "Portal Access", value: portalStatusLabel[tenancy.tenantPortalStatus] || "—" },
                   ].map((item) => (
                     <div key={item.label} className="p-3 rounded-xl bg-[#FBF9F4]">

@@ -1,56 +1,27 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { supabase } from "@/lib/supabaseClient";
+import { useRecoverySession } from "@/components/auth/useRecoverySession";
+import { RECOVERY_LINK_ERROR, RECOVERY_SESSION_ERROR } from "@/lib/authRecovery";
 
 export default function ResetPasswordPage() {
-  const router = useRouter();
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [loading, setLoading] = useState(false);
-  const [hasSession, setHasSession] = useState<boolean | null>(null);
-  const [checking, setChecking] = useState(true);
-
-  useEffect(() => {
-    let active = true;
-    const checkSession = async () => {
-      const { data } = await supabase.auth.getSession();
-      if (!active) return;
-
-      const hashParams = new URLSearchParams(window.location.hash.substring(1));
-      const hasResetToken = hashParams.has("access_token") && hashParams.get("type") === "recovery";
-
-      if (hasResetToken) {
-        const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(
-          window.location.hash.substring(1)
-        );
-        if (!active) return;
-        if (exchangeError) {
-          setError("This password reset link is invalid or has expired. Please request a new one.");
-          setHasSession(false);
-        } else {
-          setHasSession(true);
-        }
-      } else if (data.session) {
-        setHasSession(true);
-      } else {
-        setError("This password reset link is invalid or has expired. Please request a new one.");
-        setHasSession(false);
-      }
-      if (!active) return;
-      setChecking(false);
-    };
-    checkSession();
-    return () => { active = false; };
-  }, []);
+  const { status, error: recoveryError, updatePassword, complete } = useRecoverySession();
+  const checking = status === "checking";
+  const authorised = status === "ready";
+  const completed = status === "complete";
+  const linkError = recoveryError || RECOVERY_LINK_ERROR;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading || status !== "ready") return;
+
     setError("");
     setSuccess("");
 
@@ -64,14 +35,15 @@ export default function ResetPasswordPage() {
     }
 
     setLoading(true);
-    const { error: updateError } = await supabase.auth.updateUser({ password });
+    const result = await updatePassword(password);
 
-    if (updateError) {
-      setError(updateError.message);
+    if (!result.ok) {
+      setError(result.message || RECOVERY_SESSION_ERROR);
       setLoading(false);
       return;
     }
 
+    complete();
     setSuccess("Your password has been reset. You can now sign in with your new password.");
     setLoading(false);
   };
@@ -96,19 +68,27 @@ export default function ResetPasswordPage() {
           <p className="text-sm text-[#687068] mt-1">Choose a new password for your account</p>
         </div>
 
-        {hasSession === false && error && (
+        {!authorised && !completed && (
           <div className="space-y-4">
-            <div className="p-3 rounded-lg bg-[#FEF2F2] border border-[#FECACA] text-sm text-[#DC2626]">{error}</div>
+            <div className="p-3 rounded-lg bg-[#FEF2F2] border border-[#FECACA] text-sm text-[#DC2626]">{linkError}</div>
             <Link href="/login" className="block w-full text-center bg-[#C28A78] hover:bg-[#B07A69] text-white font-medium py-3 rounded-lg transition-colors">
               Back to sign in
             </Link>
           </div>
         )}
 
-        {hasSession === true && (
+        {completed && (
+          <div className="space-y-4">
+            <div className="p-3 rounded-lg bg-[#F0FDF4] border border-[#BBF7D0] text-sm text-[#16A34A]">{success}</div>
+            <Link href="/login" className="block w-full text-center bg-[#C28A78] hover:bg-[#B07A69] text-white font-medium py-3 rounded-lg transition-colors">
+              Go to sign in
+            </Link>
+          </div>
+        )}
+
+        {authorised && !completed && (
           <form onSubmit={handleSubmit} className="space-y-4">
             {error && <div className="p-3 rounded-lg bg-[#FEF2F2] border border-[#FECACA] text-sm text-[#DC2626]">{error}</div>}
-            {success && <div className="p-3 rounded-lg bg-[#F0FDF4] border border-[#BBF7D0] text-sm text-[#16A34A]">{success}</div>}
 
             <div>
               <label className="block text-sm font-medium text-[#3A3F3A] mb-1.5">New password</label>
@@ -137,7 +117,7 @@ export default function ResetPasswordPage() {
                   type="password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="Confirm new password"
+                  placeholder="Confirm password"
                   autoComplete="new-password"
                   className="flex-1 text-sm text-[#3A3F3A] placeholder:text-[#94A3B8] outline-none bg-transparent"
                   required
@@ -145,15 +125,9 @@ export default function ResetPasswordPage() {
               </div>
             </div>
 
-            {success ? (
-              <Link href="/login" className="block w-full text-center bg-[#C28A78] hover:bg-[#B07A69] text-white font-medium py-3 rounded-lg transition-colors">
-                Go to sign in
-              </Link>
-            ) : (
-              <button type="submit" disabled={loading} className="w-full bg-[#C28A78] hover:bg-[#B07A69] text-white font-medium py-3 rounded-lg transition-colors disabled:opacity-50">
-                {loading ? "Updating..." : "Reset password"}
-              </button>
-            )}
+            <button type="submit" disabled={loading || !authorised} className="w-full bg-[#C28A78] hover:bg-[#B07A69] text-white font-medium py-3 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap">
+              {loading ? "Updating..." : "Reset password"}
+            </button>
           </form>
         )}
       </div>

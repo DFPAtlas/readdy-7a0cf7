@@ -8,7 +8,6 @@ import { isDemoAccount } from "@/lib/demoMode";
 import DemoHelperTip from "@/components/dashboard/DemoHelperTip";
 import { CONTRACTOR_STATUS, getStatusConfig, isExpiringSoon, isExpired, PRIORITY_CONFIG, type ContractorAction } from "@/lib/contractorSystem";
 import ContractorActionCentre from "@/components/dashboard/ContractorActionCentre";
-import { reportLoadError } from "@/lib/loadError";
 
 interface ContractorRecord {
   id: string;
@@ -392,11 +391,10 @@ export default function ContractorsPage() {
 
       let profilesMap: Record<string, any> = {};
       if (contractorIds.length > 0) {
-        const { data: profiles, error: profilesLoadError } = await supabase
+        const { data: profiles } = await supabase
           .from("contractor_profiles")
           .select("*")
           .in("id", contractorIds);
-        reportLoadError("contractors:profiles", profilesLoadError);
         if (profiles) {
           profiles.forEach((p: any) => {
             profilesMap[p.id] = p;
@@ -971,7 +969,7 @@ export default function ContractorsPage() {
                     <a href={`mailto:${selectedContractor.email}`} className="px-3 py-2 border border-[#D5D9D5] rounded-lg text-xs font-medium text-[#687068] hover:bg-[#FBF9F4] transition-colors whitespace-nowrap">
                       Email
                     </a>
-                    <Link href={`/dashboard/contractors?id=${selectedContractor.id}`} className="px-3 py-2 bg-[#C28A78] text-white rounded-lg text-xs font-medium hover:bg-[#143828] transition-colors whitespace-nowrap">
+                    <Link href={`/dashboard/contractors/${selectedContractor.id}`} className="px-3 py-2 bg-[#C28A78] text-white rounded-lg text-xs font-medium hover:bg-[#143828] transition-colors whitespace-nowrap">
                       View Full Profile
                     </Link>
                   </div>

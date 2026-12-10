@@ -49,14 +49,8 @@ A migration file being present in Git does not prove that it has been applied to
 | `016_website_leads.sql` | `website_leads` table for marketing-site forms, written only by the `submit-website-lead` function | Applied live 18 November 2026 (ledger name `016_website_leads`) |
 | `017_subscription_access_for_teams_and_portals.sql` | Let agency staff inherit the agency subscription and stop treating landlord/tenant/contractor users as read-only | Applied live 18 November 2026 (ledger name `017_subscription_access_for_teams_and_portals`) |
 | `018_agency_team_members.sql` | `agency_team_members()` for the Team settings page; allow the `account_deletion_requested` security event | Applied live 19 November 2026 (ledger name `018_agency_team_members`) |
-| `019_foreign_key_indexes.sql` | Indexes for unindexed foreign keys and Stripe lookup columns; drops two duplicate `processed_stripe_events` indexes | Applied live 21 November 2026 (ledger name `019_foreign_key_indexes`) |
-| `020_rate_limits.sql` | `rate_limit_buckets` table and service-role-only `consume_rate_limit()` used by public Edge Functions | Applied live 21 November 2026 (ledger name `020_rate_limits`) |
-| `021_agency_invites.sql` | `agency_invites` table for Settings → Team invitations (hashed tokens; admins read their own agency's invites) | Applied live 21 November 2026 (ledger name `021_agency_invites`) |
-| `022_inspection_app.sql` | Inspection app fields: room checklist/order/template, overall rating, start time, signature, photo time; room photos cascade with their room | Applied live 21 November 2026 (ledger name `022_inspection_app`) |
-| `023_revoke_anon_helper_functions.sql` | Revoke anon EXECUTE on ten SECURITY DEFINER helpers that no RLS policy uses | Applied live 21 November 2026 (ledger name `023_revoke_anon_helper_functions`) |
-| `024_policy_and_index_tidy.sql` | Quote indexes; drop duplicate compliance index; own-agency-only reads for email_queue, import_log and offices; auth.uid() wrapped in 53 policies for per-query evaluation | Applied live 21 November 2026 (ledger name `024_policy_and_index_tidy`) |
 
-The next new migration must be numbered `025`. Migrations `019`–`024` were applied to production on 21 November 2026. Do not replay migrations `001`–`008`, or treat `009`–`014` as pending, based only on the filename sequence. Migrations `014`–`017` were applied to production on 18 November 2026 and `018` on 19 November 2026, under their file names.
+The next new migration must be numbered `019`. Do not replay migrations `001`–`008`, or treat `009`–`014` as pending, based only on the filename sequence. Migrations `014`–`017` were applied to production on 18 November 2026 and `018` on 19 November 2026, under their file names.
 
 ### Production verification on 5 November 2026
 

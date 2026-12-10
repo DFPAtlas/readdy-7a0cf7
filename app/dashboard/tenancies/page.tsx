@@ -2,15 +2,16 @@
 
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import DashboardShell from "@/components/DashboardShell";
 import { supabase } from "@/lib/supabaseClient";
-import { fetchAllPages } from "@/lib/fetchAllPages";
 import { isDemoAccount, showDemoBlockedMessage } from "@/lib/demoMode";
 import DemoHelperTip from "@/components/dashboard/DemoHelperTip";
 import { tenancies, tenancyStatusBadge, tenancyStatusLabel, TenancyRecord } from "./TenanciesData";
 import CreateTenancyModal from "@/components/dashboard/CreateTenancyModal";
 
 export default function TenanciesPage() {
+  const router = useRouter();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [statusDropdown, setStatusDropdown] = useState(false);
@@ -115,14 +116,10 @@ export default function TenanciesPage() {
         if (landErr) throw landErr;
         if (!active) return;
 
-        const { data: payments, error: payErr } = await fetchAllPages((from, to) =>
-          supabase
-            .from("rent_payments")
-            .select("tenancy_id, amount, status")
-            .in("tenancy_id", tenancyIds)
-            .order("id", { ascending: true })
-            .range(from, to),
-        );
+        const { data: payments, error: payErr } = await supabase
+          .from("rent_payments")
+          .select("tenancy_id, amount, status")
+          .in("tenancy_id", tenancyIds);
 
         if (payErr) throw payErr;
         if (!active) return;
@@ -166,7 +163,7 @@ export default function TenanciesPage() {
           const tenant = mainTenantId ? tenMap[mainTenantId] : null;
           const landlord = prop ? landMap[prop.landlord_id] : null;
           const paySummary = payByTenancy[t.id];
-          const status = t.status as TenancyRecord["status"];
+          const status = (t.status === "in_possession_process" ? "ending" : t.status) as TenancyRecord["status"];
           return {
             id: t.id,
             ref: `TNCY-${t.start_date ? new Date(t.start_date).getFullYear() : new Date().getFullYear()}-${String(idx + 1).padStart(3, "0")}`,
@@ -273,14 +270,10 @@ export default function TenanciesPage() {
       if (landErr) throw landErr;
       if (!mountedRef.current) return;
 
-      const { data: payments, error: payErr } = await fetchAllPages((from, to) =>
-        supabase
-          .from("rent_payments")
-          .select("tenancy_id, amount, status")
-          .in("tenancy_id", tenancyIds)
-          .order("id", { ascending: true })
-          .range(from, to),
-      );
+      const { data: payments, error: payErr } = await supabase
+        .from("rent_payments")
+        .select("tenancy_id, amount, status")
+        .in("tenancy_id", tenancyIds);
 
       if (payErr) throw payErr;
       if (!mountedRef.current) return;
@@ -325,7 +318,7 @@ export default function TenanciesPage() {
         const landlord = prop ? landMap[prop.landlord_id] : null;
         const paySummary = payByTenancy[t.id];
 
-        const status = t.status as TenancyRecord["status"];
+        const status = (t.status === "in_possession_process" ? "ending" : t.status) as TenancyRecord["status"];
 
         return {
           id: t.id,
@@ -557,7 +550,19 @@ export default function TenanciesPage() {
                 </thead>
                 <tbody className="divide-y divide-[#D5D9D5]">
                   {filtered.map((t) => (
-                    <tr key={t.id} className="hover:bg-[#FBF9F4] transition-colors">
+                    <tr
+                      key={t.id}
+                      onClick={() => router.push(`/dashboard/tenancies/${t.id}`)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          router.push(`/dashboard/tenancies/${t.id}`);
+                        }
+                      }}
+                      tabIndex={0}
+                      aria-label={`Open tenancy ${t.ref}`}
+                      className="hover:bg-[#FBF9F4] transition-colors cursor-pointer focus:outline-none focus:bg-[#FBF9F4]"
+                    >
                       <td className="px-5 py-4">
                         <div>
                           <Link href={`/dashboard/tenancies/${t.id}`} className="text-sm font-medium text-[#3A3F3A] hover:text-[#C28A78] transition-colors">{t.ref}</Link>
@@ -581,7 +586,7 @@ export default function TenanciesPage() {
                         <p className="text-xs text-[#94A3B8]">Dep £{t.deposit.toLocaleString()}</p>
                       </td>
                       <td className="px-5 py-4 text-center">
-                        <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${tenancyStatusBadge[t.status]}`}>
+                        <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${tenancyStatusBadge[t.status] || tenancyStatusBadge.active}`}>
                           {tenancyStatusLabel[t.status]}
                         </span>
                       </td>

@@ -42,10 +42,5 @@
     "start": "next start",
     "typecheck": "tsc --noEmit"
   },
-  "version": "0.1.0",
-  "overrides": {
-    "next": {
-      "postcss": "8.5.23"
-    }
-  }
+  "version": "0.1.0"
 }
