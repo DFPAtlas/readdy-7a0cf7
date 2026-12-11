@@ -57,10 +57,15 @@ export class ExchangeCache {
       if (oldest) this.entries.delete(oldest);
     }
 
-    const pending = this.exchange(code).catch(
-      (): RecoveryExchangeResult => ({ ok: false })
-    );
+    const pending = Promise.resolve()
+      .then(() => this.exchange(code))
+      .catch((): RecoveryExchangeResult => ({ ok: false }));
     this.entries.set(code, pending);
+    // Share only an in-flight exchange. A resolved recovery result must never
+    // become a reusable grant on a later mount or extend the recovery TTL.
+    void pending.then(() => {
+      if (this.entries.get(code) === pending) this.entries.delete(code);
+    });
     return pending;
   }
 
@@ -123,8 +128,8 @@ export class RecoveryController {
     this.barrier += 1;
     this.grant = null;
     this.ticket = null;
-    this.settle("invalid", message);
     if (this.deps.discardExchangeCache) this.deps.discardExchangeCache();
+    this.settle("invalid", message);
   }
 
   cancel(): void {
@@ -140,7 +145,9 @@ export class RecoveryController {
       generation: this.generation,
       barrier: this.barrier,
     };
+    this.grant = null;
     this.ticket = ticket;
+    this.settle("checking", "");
     return this.run(ticket, link);
   }
 
@@ -159,7 +166,13 @@ export class RecoveryController {
       if (link.kind === "implicit") {
         const grant = await this.deps.awaitImplicit(link, () => this.live(ticket));
         if (!this.live(ticket)) return;
-        if (!grant) {
+        if (
+          !grant ||
+          !grantMatchesSession(grant, {
+            access_token: link.accessToken,
+            user: { id: grant.userId },
+          }, this.now())
+        ) {
           this.fail(ticket, RECOVERY_LINK_ERROR);
           return;
         }
@@ -225,36 +238,33 @@ export class RecoveryController {
     const grant = this.grant;
     if (!grant) return;
 
-    if (
-      event === "TOKEN_REFRESHED" &&
-      session?.access_token &&
-      session?.user?.id === grant.userId
-    ) {
-      this.grant = { ...grant, accessToken: session.access_token };
-      return;
-    }
-
+    // A matching user ID alone does not prove continuity of the recovery
+    // session. Fail closed on a different token, including token refresh.
     if (!grantMatchesSession(grant, session, this.now())) {
       this.invalidate(RECOVERY_SESSION_ERROR);
     }
   }
 
   async verifyBeforeUpdate(): Promise<boolean> {
-    if (this.state === "complete" || this.state === "checking") return false;
+    if (this.state !== "ready") return false;
     const ticket = this.ticket;
     if (!this.live(ticket) || !this.grant) {
       this.invalidate(RECOVERY_SESSION_ERROR);
       return false;
     }
 
-    const { session, error } = await this.deps.getSession();
-    if (!this.live(ticket)) return false;
-    if (error || !this.grant || !grantMatchesSession(this.grant, session, this.now())) {
-      this.invalidate(RECOVERY_SESSION_ERROR);
+    try {
+      const { session, error } = await this.deps.getSession();
+      if (!this.live(ticket)) return false;
+      if (error || !this.grant || !grantMatchesSession(this.grant, session, this.now())) {
+        this.invalidate(RECOVERY_SESSION_ERROR);
+        return false;
+      }
+      return true;
+    } catch {
+      if (this.live(ticket)) this.invalidate(RECOVERY_SESSION_ERROR);
       return false;
     }
-
-    return true;
   }
 
   async updatePassword(password: string): Promise<RecoveryUpdateResult> {
@@ -262,6 +272,8 @@ export class RecoveryController {
       return { ok: false, message: RECOVERY_DUPLICATE_SUBMIT_ERROR };
     }
 
+    const ticket = this.ticket;
+    const grant = this.grant;
     this.submitting = true;
     try {
       const verified = await this.verifyBeforeUpdate();
@@ -269,9 +281,7 @@ export class RecoveryController {
         return { ok: false, message: this.error || RECOVERY_SESSION_ERROR };
       }
 
-      const ticket = this.ticket;
-      if (!this.live(ticket)) {
-        this.invalidate(RECOVERY_SESSION_ERROR);
+      if (!this.live(ticket) || this.state !== "ready" || this.grant !== grant) {
         return { ok: false, message: RECOVERY_SESSION_ERROR };
       }
 
@@ -283,13 +293,18 @@ export class RecoveryController {
         return { ok: false, message: error.message };
       }
 
+      this.complete();
       return { ok: true, message: "" };
+    } catch {
+      if (this.live(ticket)) this.invalidate(RECOVERY_SESSION_ERROR);
+      return { ok: false, message: RECOVERY_SESSION_ERROR };
     } finally {
       this.submitting = false;
     }
   }
 
   complete(): void {
+    if (this.state === "complete") return;
     this.generation += 1;
     this.barrier += 1;
     this.grant = null;
