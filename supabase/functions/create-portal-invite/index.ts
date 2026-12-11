@@ -1,5 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { createClient } from "jsr:@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2";
 import { Resend } from "npm:resend@4.1.2";
 
 const INVITE_TTL_DAYS = 7;
@@ -39,6 +39,39 @@ function corsHeaders(req: Request): Record<string, string> {
 
 function reply(req: Request, body: Record<string, unknown>, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: corsHeaders(req) });
+}
+
+// Shared limiter (migration 020). Fails open: if the check itself errors we
+// let the request through rather than lock real users out.
+async function underRateLimit(
+  admin: SupabaseClient,
+  key: string,
+  limit: number,
+  windowSeconds: number,
+): Promise<boolean> {
+  const { data, error } = await admin.rpc("consume_rate_limit", {
+    p_key: key,
+    p_limit: limit,
+    p_window_seconds: windowSeconds,
+  });
+  if (error) {
+    console.error("rate limit check failed", error.message);
+    return true;
+  }
+  return data !== false;
+}
+
+// Agencies whose trial or plan has lapsed are read-only. The database
+// enforces that for direct writes; this function writes with the service
+// role, so it applies the same rule (is_account_read_only) itself.
+async function accountIsReadOnly(supabaseUrl: string, anonKey: string, token: string): Promise<boolean> {
+  const caller = createClient(supabaseUrl, anonKey, {
+    global: { headers: { Authorization: `Bearer ${token}` } },
+    auth: { persistSession: false },
+  });
+  const { data, error } = await caller.rpc("is_account_read_only");
+  if (error) throw error;
+  return data === true;
 }
 
 function fail(req: Request, status: number, code: string, error: string) {
@@ -138,6 +171,11 @@ Deno.serve(async (req: Request) => {
 
     const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } });
 
+    // Each invite sends an email, so cap how many one account can send.
+    if (!(await underRateLimit(admin, `portal-invite-send:user:${user.id}`, 30, 3600))) {
+      return fail(req, 429, "RATE_LIMITED", "You've sent a lot of invitations in the last hour. Please wait a little and try again.");
+    }
+
     const { data: profile, error: profileError } = await admin
       .from("profiles")
       .select("id, email, role")
@@ -149,6 +187,11 @@ Deno.serve(async (req: Request) => {
     const role = String(profile.role || "");
     if (!ALLOWED_ROLES.has(role)) {
       return fail(req, 403, "ROLE_NOT_ALLOWED", "Your role is not permitted to issue portal invitations.");
+    }
+
+    if (role !== "platform_admin" && (await accountIsReadOnly(supabaseUrl, anonKey, token))) {
+      return fail(req, 402, "SUBSCRIPTION_INACTIVE",
+        "Your plan or trial has ended, so your account is read-only. Choose a plan under Billing to keep issuing portal invitations.");
     }
 
     let body: Record<string, unknown> = {};
