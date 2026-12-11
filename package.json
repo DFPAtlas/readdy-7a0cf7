@@ -42,5 +42,14 @@
     "start": "next start",
     "typecheck": "tsc --noEmit"
   },
-  "version": "0.1.0"
+  "version": "0.1.0",
+  "overrides": {
+    "cross-spawn": "7.1.1",
+    "@typescript-eslint/typescript-estree": {
+      "minimatch": "11.0.10"
+    },
+    "next": {
+      "postcss": "8.5.23"
+    }
+  }
 }
