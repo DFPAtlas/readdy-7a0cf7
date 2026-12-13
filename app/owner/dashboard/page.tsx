@@ -178,6 +178,7 @@ export default function OwnerDashboardPage() {
       }));
       setUpdates(updateItems);
 
+      setSessionReady(true);
       setLoading(false);
     };
 
@@ -267,9 +268,19 @@ export default function OwnerDashboardPage() {
             <div className="w-9 h-9 bg-[#7A9A7E]/10 rounded-lg flex items-center justify-center mb-3">
               <i className="ri-money-pound-circle-line text-[#7A9A7E] text-sm"></i>
             </div>
-            <p className="text-xl font-bold text-[#3A3F3A]">£{(properties.reduce((sum, p) => { const amt = parseFloat(p.rentAmount.replace(/[£,]/g, "")); return sum + (isNaN(amt) ? 0 : amt); }, 0)).toLocaleString()}</p>
-            <p className="text-xs text-[#687068]">Monthly Rent</p>
-            <p className="text-[10px] text-[#94A3B8] mt-0.5">Total collected (Jun)</p>
+            {demoMode ? (
+              <>
+                <p className="text-xl font-bold text-[#3A3F3A]">£{(properties.reduce((sum, p) => { const amt = parseFloat(p.rentAmount.replace(/[£,]/g, "")); return sum + (isNaN(amt) ? 0 : amt); }, 0)).toLocaleString()}</p>
+                <p className="text-xs text-[#687068]">Monthly Rent</p>
+                <p className="text-[10px] text-[#94A3B8] mt-0.5">Total collected (Jun)</p>
+              </>
+            ) : (
+              <>
+                <p className="text-xl font-bold text-[#3A3F3A]">Not available</p>
+                <p className="text-xs text-[#687068]">Rent collected</p>
+                <p className="text-[10px] text-[#94A3B8] mt-0.5">This view doesn’t verify rent received.</p>
+              </>
+            )}
           </div>
           <div className="bg-white rounded-xl border border-[#D5D9D5] p-4">
             <div className="w-9 h-9 bg-[#C28A78]/10 rounded-lg flex items-center justify-center mb-3">

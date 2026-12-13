@@ -5,8 +5,10 @@ import type { Database } from "@/lib/database.types";
 import { isDemoAccount } from "@/lib/demoMode";
 import {
   getDefaultPreferences,
+  isTenantRequestType,
   seedNotifications,
   type NotificationEventType,
+  type NotificationInboxType,
   type NotificationItem,
   type NotificationPreference,
 } from "@/app/dashboard/notifications/NotificationCentreData";
@@ -24,6 +26,11 @@ const EVENT_TYPES: NotificationEventType[] = [
 
 function toEventType(value: string | null): NotificationEventType {
   return (EVENT_TYPES as string[]).includes(value || "") ? (value as NotificationEventType) : "maintenance_update";
+}
+
+function toInboxType(value: string | null): NotificationInboxType {
+  if (isTenantRequestType(value)) return value;
+  return toEventType(value);
 }
 
 function relativeTime(iso: string): string {
@@ -63,6 +70,7 @@ export async function loadNotifications(limit = 50): Promise<NotificationItem[]>
     title: row.title || "Notification",
     body: row.body || "",
     type: toEventType(row.type),
+    inboxType: toInboxType(row.type),
     isRead: Boolean(row.is_read),
     actionUrl: row.action_url || "/dashboard/notifications",
     channel: "push",

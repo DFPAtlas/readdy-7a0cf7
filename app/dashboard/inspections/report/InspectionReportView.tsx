@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { isDemoAccount } from "@/lib/demoMode";
 import {
@@ -31,9 +30,8 @@ const RATING_STYLE: Record<string, string> = {
   Poor: "text-[#B91C1C] bg-[#FEF2F2]",
 };
 
-export default function InspectionReportPage() {
-  const params = useParams<{ id: string }>();
-  const id = params.id;
+export default function InspectionReportView({ inspectionId }: { inspectionId: string }) {
+  const id = inspectionId;
   const [data, setData] = useState<FullInspection | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "missing" | "error">("loading");
   const [message, setMessage] = useState("");
@@ -107,7 +105,7 @@ export default function InspectionReportPage() {
           </Link>
           <div className="flex-1"></div>
           {!isComplete && inspection.status !== "cancelled" && (
-            <Link href={`/dashboard/inspections/${inspection.id}/conduct`} className="px-4 py-2 text-sm font-medium text-[#C28A78] border border-[#C28A78]/40 rounded-lg">
+            <Link href={`/dashboard/inspections/conduct?id=${inspection.id}`} className="px-4 py-2 text-sm font-medium text-[#C28A78] border border-[#C28A78]/40 rounded-lg">
               Continue inspection
             </Link>
           )}

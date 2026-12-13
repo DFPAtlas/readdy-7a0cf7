@@ -12,7 +12,7 @@ export default function PHICTA() {
           Ready to Benchmark Your Portfolio?
         </h2>
         <p className="text-[#687068] text-lg mt-4 max-w-xl mx-auto leading-relaxed">
-          Join 500+ property professionals using the Property Health Index to drive portfolio performance, reduce risk, and demonstrate compliance excellence.
+          Calculate your own score with the Property Health Index to assess compliance, maintenance, tenancy, inspection and risk, then see how each tier compares.
         </p>
 
         <div className="flex items-center justify-center gap-4 mt-8">

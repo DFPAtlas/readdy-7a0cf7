@@ -6,7 +6,6 @@ import DashboardShell from "@/components/DashboardShell";
 import { supabase } from "@/lib/supabaseClient";
 import { isDemoAccount } from "@/lib/demoMode";
 import { useEntitlements } from "@/lib/useEntitlements";
-import { QUOTE_STATUS, getStatusConfig } from "@/lib/contractorSystem";
 
 interface QuoteItem {
   id: string;
@@ -180,12 +179,7 @@ export default function QuotesPage() {
   const [propertyFilter, setPropertyFilter] = useState("All");
   const [propertyDropdown, setPropertyDropdown] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [showRequestModal, setShowRequestModal] = useState(false);
-  const [showRejectModal, setShowRejectModal] = useState<string | null>(null);
-  const [rejectionReason, setRejectionReason] = useState("");
   const demoMode = isDemoAccount();
-  // localStorage isn't readable during server rendering, so anything drawn
-  // from demo mode waits until after mount to avoid a hydration mismatch.
   const [demoUi, setDemoUi] = useState(false);
   useEffect(() => { setDemoUi(demoMode); }, [demoMode]);
   const { entitlements, loading: entitlementsLoading } = useEntitlements();
@@ -273,7 +267,7 @@ export default function QuotesPage() {
               <i className="ri-lock-line text-[#94A3B8] text-2xl"></i>
             </div>
             <h2 className="text-xl font-bold text-[#3A3F3A] mb-2">Quote Workflow Unavailable</h2>
-            <p className="text-sm text-[#687068] mb-6">Quote workflow is available on Professional, Business and Enterprise plans.</p>
+            <p className="text-sm text-[#687068] mb-6">Viewing maintenance quote records is available on Professional, Business and Enterprise plans.</p>
             <Link href="/dashboard/billing" className="inline-flex items-center gap-2 bg-[#C28A78] text-white font-medium px-6 py-3 rounded-lg hover:bg-[#143828] transition-colors whitespace-nowrap">
               <i className="ri-arrow-up-circle-line"></i>
               Upgrade Plan
@@ -320,19 +314,12 @@ export default function QuotesPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold text-[#3A3F3A]">Quotes</h1>
-            <p className="text-sm text-[#687068] mt-1">Manage maintenance quotes from request to owner approval</p>
+            <p className="text-sm text-[#687068] mt-1">View existing maintenance quotes and their status. This page does not send requests or record approvals, rejections or revisions.</p>
           </div>
           <div className="flex items-center gap-2">
             {demoUi && (
               <span className="text-xs font-medium text-[#F59E0B] bg-[#F59E0B]/10 px-3 py-1.5 rounded-full">Demo Mode — preview only</span>
             )}
-            <button
-              onClick={() => { if (demoMode) return; setShowRequestModal(true); }}
-              className={`bg-[#C28A78] hover:bg-[#143828] text-white font-medium px-5 py-2.5 rounded-lg whitespace-nowrap transition-colors flex items-center gap-2 ${demoUi ? "opacity-50 cursor-not-allowed" : ""}`}
-            >
-              <div className="w-4 h-4 flex items-center justify-center"><i className="ri-add-line text-sm"></i></div>
-              Request Quote
-            </button>
           </div>
         </div>
 
@@ -398,7 +385,7 @@ export default function QuotesPage() {
               <div className="w-12 h-12 bg-[#F1F5F9] rounded-full flex items-center justify-center mx-auto mb-3">
                 <i className="ri-file-list-3-line text-[#94A3B8] text-xl"></i>
               </div>
-              <p className="text-sm text-[#94A3B8]">{quotes.length === 0 ? "No quotes yet — request your first quote to get started" : "No quotes found in this category"}</p>
+              <p className="text-sm text-[#94A3B8]">{quotes.length === 0 ? "No quotes have been recorded yet" : "No quotes found in this category"}</p>
             </div>
           ) : (
             filtered.map((quote) => {
@@ -482,17 +469,11 @@ export default function QuotesPage() {
 
                       <div className="flex items-center gap-2 pt-2 border-t border-[#D5D9D5]">
                         {quote.status === "requested" && <span className="text-xs text-[#3B82F6] font-medium flex items-center gap-1"><i className="ri-time-line"></i> Awaiting contractor response</span>}
-                        {quote.status === "submitted" && (<>
-                          <button onClick={() => { if (demoMode) return; }} className={`px-3 py-1.5 bg-[#C28A78] text-white rounded-lg text-xs font-medium hover:bg-[#143728] transition-colors whitespace-nowrap ${demoUi ? "opacity-50 cursor-not-allowed" : ""}`}>Send to Owner</button>
-                          <button onClick={() => { if (demoMode) return; }} className={`px-3 py-1.5 border border-[#F59E0B] text-[#F59E0B] rounded-lg text-xs font-medium hover:bg-[#F59E0B]/10 transition-colors whitespace-nowrap ${demoUi ? "opacity-50 cursor-not-allowed" : ""}`}>Request Revision</button>
-                        </>)}
-                        {quote.status === "owner_review" && (<>
-                          <button onClick={() => { if (demoMode) return; }} className={`px-3 py-1.5 bg-[#10B981] text-white rounded-lg text-xs font-medium hover:bg-[#059669] transition-colors whitespace-nowrap ${demoUi ? "opacity-50 cursor-not-allowed" : ""}`}>Approve</button>
-                          <button onClick={() => { if (demoMode) return; setShowRejectModal(quote.id); }} className={`px-3 py-1.5 border border-[#EF4444] text-[#EF4444] rounded-lg text-xs font-medium hover:bg-[#EF4444]/10 transition-colors whitespace-nowrap ${demoUi ? "opacity-50 cursor-not-allowed" : ""}`}>Reject</button>
-                        </>)}
-                        {quote.status === "approved" && <span className="text-xs text-[#10B981] font-medium flex items-center gap-1"><i className="ri-check-double-line"></i> Approved — work in progress</span>}
+                        {quote.status === "submitted" && <span className="text-xs text-[#687068] font-medium flex items-center gap-1"><i className="ri-file-list-3-line"></i> Quote submitted</span>}
+                        {quote.status === "owner_review" && <span className="text-xs text-[#8B5CF6] font-medium flex items-center gap-1"><i className="ri-user-star-line"></i> Awaiting owner review</span>}
+                        {quote.status === "approved" && <span className="text-xs text-[#10B981] font-medium flex items-center gap-1"><i className="ri-check-double-line"></i> Approved</span>}
                         {quote.status === "rejected" && <span className="text-xs text-[#EF4444] font-medium flex items-center gap-1"><i className="ri-close-circle-line"></i> Rejected</span>}
-                        {quote.status === "expired" && <span className="text-xs text-[#94A3B8] font-medium flex items-center gap-1"><i className="ri-time-line"></i> Quote expired — re-request if needed</span>}
+                        {quote.status === "expired" && <span className="text-xs text-[#94A3B8] font-medium flex items-center gap-1"><i className="ri-time-line"></i> Quote expired</span>}
                       </div>
                     </div>
                   )}
@@ -502,64 +483,6 @@ export default function QuotesPage() {
           )}
         </div>
       </div>
-
-      {showRequestModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" onClick={() => setShowRequestModal(false)}>
-          <div className="bg-white rounded-xl w-full max-w-lg max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between px-5 py-4 border-b border-[#D5D9D5]">
-              <h2 className="font-semibold text-[#3A3F3A]">Request Quote</h2>
-              <button onClick={() => setShowRequestModal(false)} className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-[#F1F5F9]"><i className="ri-close-line text-[#687068]"></i></button>
-            </div>
-            <div className="p-5 space-y-4">
-              <div><label className="text-sm font-medium text-[#3A3F3A] block mb-1.5">Maintenance Job</label>
-                <select className="w-full px-3 py-2.5 border border-[#D5D9D5] rounded-lg text-sm text-[#3A3F3A] focus:outline-none focus:border-[#C28A78] pr-8">
-                  <option value="">Select maintenance job...</option>
-                  <option value="boiler">Boiler pressure loss — Rose Court</option>
-                  <option value="gutter">Roof gutter cleaning — Riverside Court</option>
-                  <option value="epc">EPC assessment — 45 Baker Street</option>
-                  <option value="fence">Garden fence repair — Maple Gardens</option>
-                </select>
-              </div>
-              <div><label className="text-sm font-medium text-[#3A3F3A] block mb-1.5">Contractor</label>
-                <select className="w-full px-3 py-2.5 border border-[#D5D9D5] rounded-lg text-sm text-[#3A3F3A] focus:outline-none focus:border-[#C28A78] pr-8">
-                  <option value="">Select contractor...</option>
-                  <option value="greenplumb">GreenPlumb Ltd — Plumber</option>
-                  <option value="sparkpro">SparkPro Electrics — Electrician</option>
-                  <option value="safegas">SafeGas Solutions — Gas Engineer</option>
-                  <option value="toproof">Top Roof Repairs — Roofer</option>
-                </select>
-              </div>
-              <div><label className="text-sm font-medium text-[#3A3F3A] block mb-1.5">Quote Title</label><input className="w-full px-3 py-2.5 border border-[#D5D9D5] rounded-lg text-sm text-[#3A3F3A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#C28A78]" placeholder="e.g., Boiler replacement quote" /></div>
-              <div><label className="text-sm font-medium text-[#3A3F3A] block mb-1.5">Description</label><textarea rows={3} maxLength={500} className="w-full px-3 py-2.5 border border-[#D5D9D5] rounded-lg text-sm text-[#3A3F3A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#C28A78] resize-none" placeholder="Describe what the contractor needs to quote for..." /></div>
-              <div><label className="text-sm font-medium text-[#3A3F3A] block mb-1.5">Due Date</label><input type="date" className="w-full px-3 py-2.5 border border-[#D5D9D5] rounded-lg text-sm text-[#3A3F3A] focus:outline-none focus:border-[#C28A78]" /></div>
-              <div><label className="text-sm font-medium text-[#3A3F3A] block mb-1.5">Notes for Contractor</label><textarea rows={2} maxLength={500} className="w-full px-3 py-2.5 border border-[#D5D9D5] rounded-lg text-sm text-[#3A3F3A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#C28A78] resize-none" placeholder="Access instructions, tenant details..." /></div>
-            </div>
-            <div className="flex items-center gap-3 px-5 py-4 border-t border-[#D5D9D5]">
-              <button onClick={() => setShowRequestModal(false)} className="flex-1 px-4 py-2.5 border border-[#D5D9D5] rounded-lg text-sm font-medium text-[#687068] hover:bg-[#FBF9F4] transition-colors whitespace-nowrap">Cancel</button>
-              <button onClick={() => { if (demoMode) return; setShowRequestModal(false); }} className={`flex-1 px-4 py-2.5 bg-[#C28A78] text-white rounded-lg text-sm font-medium hover:bg-[#143828] transition-colors whitespace-nowrap ${demoUi ? "opacity-50 cursor-not-allowed" : ""}`}>Request Quote</button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {showRejectModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" onClick={() => setShowRejectModal(null)}>
-          <div className="bg-white rounded-xl w-full max-w-md max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between px-5 py-4 border-b border-[#D5D9D5]"><h2 className="font-semibold text-[#3A3F3A]">Reject Quote</h2><button onClick={() => setShowRejectModal(null)} className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-[#F1F5F9]"><i className="ri-close-line text-[#687068]"></i></button></div>
-            <div className="p-5 space-y-4">
-              <p className="text-sm text-[#687068]">Please provide a reason for rejecting this quote. The contractor will be notified.</p>
-              <div><label className="text-sm font-medium text-[#3A3F3A] block mb-1.5">Rejection Reason</label>
-                <textarea value={rejectionReason} onChange={(e) => setRejectionReason(e.target.value)} rows={3} maxLength={500} placeholder="e.g., Too expensive, seeking alternative quotes..." className="w-full px-3 py-2.5 border border-[#D5D9D5] rounded-lg text-sm text-[#3A3F3A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#EF4444] resize-none" />
-                <p className="text-xs text-[#94A3B8] mt-1 text-right">{rejectionReason.length}/500</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-3 px-5 py-4 border-t border-[#D5D9D5]">
-              <button onClick={() => setShowRejectModal(null)} className="flex-1 px-4 py-2.5 border border-[#D5D9D5] rounded-lg text-sm font-medium text-[#687068] hover:bg-[#FBF9F4] transition-colors whitespace-nowrap">Cancel</button>
-              <button onClick={() => { if (demoMode) return; setShowRejectModal(null); setRejectionReason(""); }} className={`flex-1 px-4 py-2.5 bg-[#EF4444] text-white rounded-lg text-sm font-medium hover:bg-[#DC2626] transition-colors whitespace-nowrap ${demoUi ? "opacity-50 cursor-not-allowed" : ""}`}>Reject Quote</button>
-            </div>
-          </div>
-        </div>
-      )}
     </DashboardShell>
   );
 }

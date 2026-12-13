@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import SidebarNavItem from "@/components/SidebarNavItem";
+import BrandLogo from "@/components/BrandLogo";
 import { usePathname } from "next/navigation";
 import GettingStartedChecklist from "@/components/onboarding/GettingStartedChecklist";
 import AvatarUploader from "@/components/dashboard/AvatarUploader";
@@ -415,13 +416,12 @@ export default function Sidebar({
 
       <aside className={`fixed left-0 top-0 bottom-0 z-50 flex flex-col bg-[#FBF9F4] text-[#3A3F3A] transition-all duration-300 ${collapsed ? "w-[72px]" : "w-[260px]"} ${headerHidden ? (mobileOpen ? "translate-x-0" : "-translate-x-full") : (mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0")}`}>
         <div className="flex h-16 items-center justify-between border-b border-[#EBE5DA] px-4">
-          <Link href={home} className={collapsed ? "hidden" : "flex items-center gap-2.5"}>
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#143828] text-sm font-bold text-[#C28A78]">L</span>
-            <span className="font-['Pacifico'] text-xl text-[#C28A78]">LetHub</span>
-          </Link>
-          <Link href={home} className={`h-8 w-8 items-center justify-center ${collapsed ? "flex" : "hidden"}`}>
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#143828] text-sm font-bold text-[#C28A78]">L</span>
-          </Link>
+          <div className={collapsed ? "hidden" : "block"}>
+            <BrandLogo href={home} size="md" tone="navy" showWordmark={false} />
+          </div>
+          <div className={collapsed ? "block" : "hidden"}>
+            <BrandLogo href={home} size="md" showWordmark={false} />
+          </div>
           <button onClick={() => setCollapsed(!collapsed)} className={`flex h-8 w-8 items-center justify-center rounded-lg hover:bg-[#EBE5DA] ${collapsed ? "mx-auto" : ""}`} aria-label={collapsed ? "Expand navigation" : "Collapse navigation"}>
             <i className={collapsed ? "ri-arrow-right-s-line" : "ri-arrow-left-s-line"}></i>
           </button>

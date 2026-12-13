@@ -123,8 +123,8 @@ export const BLOG_POSTS: BlogPost[] = [
       ] },
       { type: "h2", text: "Why it matters" },
       { type: "list", items: [
-        "After a region's deadline, marketing or letting an unregistered property can lead to a financial penalty.",
-        "Registration numbers will need to appear on adverts.",
+        "During the rollout in England, landlords must register qualifying let properties by the deadline for the region where the property is located.",
+        "GOV.UK says that registering an unoccupied property before marketing it and including landlord and property registration numbers in adverts are separate requirements that will take effect later.",
         "Registration becomes a precondition for relying on most possession grounds.",
       ] },
       { type: "h2", text: "What agents should do now" },

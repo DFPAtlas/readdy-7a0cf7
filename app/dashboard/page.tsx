@@ -131,14 +131,6 @@ const ownerSnapshotCards: SnapshotCard[] = [
   { key: "tenants", label: "Active Tenants", value: "3", supporting: "75% occ.", icon: "ri-user-3-line", color: "bg-[#8A9FB0]", statusColor: "neutral", href: "/dashboard/tenants" },
 ];
 
-const ownerHealthMetrics: HealthMetric[] = [
-  { label: "Compliance", value: 75, maxValue: 100, color: "#7A9A7E", icon: "ri-shield-check-line", detail: "3 of 4 certificates valid" },
-  { label: "Rent Collection", value: 100, maxValue: 100, color: "#7A9A7E", icon: "ri-coins-line", detail: "All rent collected" },
-  { label: "Occupancy", value: 75, maxValue: 100, color: "#D4A85C", icon: "ri-home-4-line", detail: "3 of 4 occupied" },
-  { label: "Maintenance", value: 90, maxValue: 100, color: "#8A9FB0", icon: "ri-tools-line", detail: "1 open, 0 urgent" },
-  { label: "Documents", value: 80, maxValue: 100, color: "#C28A78", icon: "ri-folder-line", detail: "12 documents stored" },
-];
-
 const ownerOperations: OperationItem[] = [
   { id: "op-1", date: "Today, 11:00", type: "Gas Safety Inspection", property: "12 Rose Avenue", person: "SafeGas Services", status: "today", icon: "ri-shield-flash-line", iconColor: "#C46868", href: "/dashboard/inspections" },
   { id: "op-2", date: "25 Jul 2026", type: "Rent Due", property: "Oak Court", person: "Emily Watson", status: "upcoming", icon: "ri-coins-line", iconColor: "#7A9A7E", href: "/dashboard/rent" },
@@ -165,6 +157,7 @@ export default function DashboardPage() {
   const [snapshotCards, setSnapshotCards] = useState<SnapshotCard[]>([]);
   const [healthMetrics, setHealthMetrics] = useState<HealthMetric[]>([]);
   const [overallHealthScore, setOverallHealthScore] = useState(0);
+  const [healthCoverageNote, setHealthCoverageNote] = useState<string | null>(null);
   const [operations, setOperations] = useState<OperationItem[]>([]);
   const [activityFeed, setActivityFeed] = useState<ActivityItem[]>([]);
 
@@ -226,7 +219,7 @@ export default function DashboardPage() {
 
           const { count: maintCount } = await supabase.from("maintenance_jobs").select("*", { count: "exact", head: true }).in("property_id", propIds).in("status", ["open", "in_progress"]);
           if (!mountedRef.current) return;
-          const { count: docCount } = await supabase.from("documents").select("*", { count: "exact", head: true }).in("property_id", propIds);
+          await supabase.from("documents").select("*", { count: "exact", head: true }).in("property_id", propIds);
           if (!mountedRef.current) return;
           const { count: tenantCount } = await supabase.from("tenants").select("id, tenancies!inner(property_id, status)", { count: "exact", head: true }).in("tenancies.property_id", propIds).eq("tenancies.status", "active");
           if (!mountedRef.current) return;
@@ -240,7 +233,6 @@ export default function DashboardPage() {
           const openMaint = maintCount || 0;
           const activeTenants = tenantCount || 0;
           const occupancyPct = propCount > 0 ? Math.round((activeTenants / propCount) * 100) : 0;
-          const docStore = docCount || 0;
 
           setSnapshotCards([
             { key: "myProperties", label: "My Properties", value: String(propCount), supporting: "Managed", icon: "ri-home-4-line", color: "bg-[#C28A78]", statusColor: "neutral", href: "/dashboard/portfolio" },
@@ -250,18 +242,40 @@ export default function DashboardPage() {
             { key: "tenants", label: "Active Tenants", value: String(activeTenants), supporting: `${occupancyPct}% occ.`, icon: "ri-user-3-line", color: "bg-[#8A9FB0]", statusColor: "neutral", href: "/dashboard/tenants" },
           ]);
 
-          const ownerMetrics: HealthMetric[] = [
-            { label: "Compliance", value: compOK, maxValue: Math.max(compTotal, 1), color: "#7A9A7E", icon: "ri-shield-check-line", detail: `${compOK} valid` },
-            { label: "Occupancy", value: activeTenants, maxValue: Math.max(propCount, 1), color: "#D4A85C", icon: "ri-home-4-line", detail: `${occupancyPct}% occupied` },
-            { label: "Maintenance", value: Math.max(propCount - openMaint, 0), maxValue: Math.max(propCount, 1), color: "#8A9FB0", icon: "ri-tools-line", detail: `${openMaint} open` },
-            { label: "Documents", value: docStore, maxValue: Math.max(propCount * 4, 1), color: "#C28A78", icon: "ri-folder-line", detail: `${docStore} stored` },
-            { label: "Rent", value: activeTenants, maxValue: Math.max(activeTenants, 1), color: "#7A9A7E", icon: "ri-coins-line", detail: "On track" },
-          ];
+          const ownerMetrics: HealthMetric[] = [];
+          const complianceReady = !complianceItemsLoadError && compList.length > 0;
+          if (complianceReady) {
+            const compliancePct = Math.min(100, Math.max(0, Math.round((compOK / compList.length) * 100)));
+            ownerMetrics.push({
+              label: "Compliance",
+              value: compOK,
+              maxValue: compList.length,
+              color: compliancePct >= 90 ? "#7A9A7E" : "#D4A85C",
+              icon: "ri-shield-check-line",
+              detail: `${compOK} of ${compList.length} compliance records valid`,
+            });
+          }
           setHealthMetrics(ownerMetrics);
-
-          const ownerHealthAvg = Math.round(
-            ownerMetrics.reduce((acc, m) => acc + (m.maxValue > 0 ? Math.round((m.value / m.maxValue) * 100) : 100), 0) / ownerMetrics.length
+          setHealthCoverageNote(
+            ownerMetrics.length > 0
+              ? "Based on confirmed compliance records for your properties only. Occupancy and maintenance are not scored on this view."
+              : "We couldn't confirm any usable compliance records for your properties, so no health score is shown."
           );
+
+          const ownerHealthAvg = ownerMetrics.length > 0
+            ? Math.min(
+                100,
+                Math.max(
+                  0,
+                  Math.round(
+                    ownerMetrics.reduce(
+                      (acc, m) => acc + (m.maxValue > 0 ? Math.min(100, Math.max(0, Math.round((m.value / m.maxValue) * 100))) : 0),
+                      0
+                    ) / ownerMetrics.length
+                  )
+                )
+              )
+            : 0;
           setOverallHealthScore(ownerHealthAvg);
 
           setOperations(ownerOperations);
@@ -604,9 +618,11 @@ export default function DashboardPage() {
     ? (snapshotCards.length > 0 ? snapshotCards : ownerSnapshotCards)
     : (snapshotCards.length > 0 ? snapshotCards : demoMode ? demoSnapshotCards : []);
   const displayHealthMetrics = isOwner
-    ? (healthMetrics.length > 0 ? healthMetrics : ownerHealthMetrics)
+    ? healthMetrics
     : (healthMetrics.length > 0 ? healthMetrics : demoMode ? demoHealthMetrics : []);
-  const displayHealthScore = isOwner ? (overallHealthScore > 0 ? overallHealthScore : 75) : (overallHealthScore > 0 ? overallHealthScore : demoMode ? 82 : 0);
+  const displayHealthScore = isOwner
+    ? overallHealthScore
+    : (overallHealthScore > 0 ? overallHealthScore : demoMode ? 82 : 0);
   const displayOperations = isOwner ? ownerOperations : operations;
   const displayActivity = isOwner ? ownerActivityFeed : activityFeed;
   const displaySecondaryTabs = isOwner ? ownerSecondaryTabs : secondaryTabs;
@@ -656,6 +672,7 @@ export default function DashboardPage() {
             metrics={displayHealthMetrics}
             isLoading={false}
             isOwner={isOwner}
+            coverageNote={healthCoverageNote}
           />
           <UpcomingOperations
             items={displayOperations}

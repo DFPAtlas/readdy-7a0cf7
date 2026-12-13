@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import BrandLogo from "@/components/BrandLogo";
 
 interface InviteDetails {
   type: "owner" | "tenant";
@@ -152,7 +153,7 @@ export default function AcceptInvitePage() {
         <div className="w-full max-w-md">
           <div className="text-center mb-8">
             <Link href="/" className="inline-block">
-              <span className="font-['Pacifico'] text-3xl text-[#C28A78]">LetHub</span>
+              <BrandLogo href="/" size="lg" tone="navy" />
             </Link>
             <h1 className="text-2xl font-bold text-[#3A3F3A] mt-4">Create Your Account</h1>
             <p className="text-sm text-[#687068] mt-1">You have been invited as a{inviteDetails.type === "owner" ? "n owner" : " tenant"}</p>
@@ -251,7 +252,7 @@ export default function AcceptInvitePage() {
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
           <Link href="/" className="inline-block">
-            <span className="font-['Pacifico'] text-3xl text-[#C28A78]">LetHub</span>
+            <BrandLogo href="/" size="lg" tone="navy" />
           </Link>
           <h1 className="text-2xl font-bold text-[#3A3F3A] mt-4">Accept Portal Invite</h1>
           <p className="text-sm text-[#687068] mt-1">Enter your invite code to get started</p>

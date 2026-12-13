@@ -17,9 +17,10 @@ interface PortfolioHealthPanelProps {
   metrics: HealthMetric[];
   isLoading: boolean;
   isOwner: boolean;
+  coverageNote?: string | null;
 }
 
-export default function PortfolioHealthPanel({ overallScore, metrics, isLoading, isOwner }: PortfolioHealthPanelProps) {
+export default function PortfolioHealthPanel({ overallScore, metrics, isLoading, isOwner, coverageNote }: PortfolioHealthPanelProps) {
   if (isLoading) {
     return (
       <div className="bg-white rounded-xl border border-[#D5D9D5] overflow-hidden animate-pulse">
@@ -51,12 +52,28 @@ export default function PortfolioHealthPanel({ overallScore, metrics, isLoading,
             </div>
             <div>
               <h2 className="font-semibold text-[#3A3F3A]">Portfolio Health</h2>
-              <p className="text-xs text-[#687068]">No data available yet</p>
+              <p className="text-xs text-[#687068]">{isOwner ? "Health unavailable" : "No data available yet"}</p>
             </div>
           </div>
         </div>
         <div className="p-8 text-center">
-          <p className="text-sm text-[#687068]">Add properties to see portfolio health metrics.</p>
+          {isOwner || coverageNote ? (
+            <>
+              <p className="text-sm text-[#687068] mb-2">Your portfolio health score isn&apos;t available yet.</p>
+              <p className="text-xs text-[#687068] mb-4">
+                {coverageNote || "We only show a score for this dashboard when your existing property data includes confirmed compliance records."}
+              </p>
+              <Link
+                href="/dashboard/portfolio"
+                className="inline-flex items-center justify-center gap-1.5 text-sm text-[#C28A78] font-medium hover:underline"
+              >
+                View your properties
+                <i className="ri-arrow-right-line text-xs"></i>
+              </Link>
+            </>
+          ) : (
+            <p className="text-sm text-[#687068]">Add properties to see portfolio health metrics.</p>
+          )}
         </div>
       </div>
     );
@@ -144,6 +161,9 @@ export default function PortfolioHealthPanel({ overallScore, metrics, isLoading,
             </div>
           );
         })}
+        {coverageNote ? (
+          <p className="text-[11px] leading-relaxed text-[#687068] pt-1">{coverageNote}</p>
+        ) : null}
       </div>
 
       <div className="px-5 py-3 border-t border-[#D5D9D5] bg-[#FBF9F4]">

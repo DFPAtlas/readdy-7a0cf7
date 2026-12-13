@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { BRAND_LOGO_SRC } from "@/components/BrandLogo";
 
 const DISMISS_KEY = "lethub_pwa_dismissed";
 
@@ -87,10 +88,8 @@ export default function PWAInstallPrompt() {
     <div className="fixed bottom-4 left-0 right-0 z-50 px-4 animate-slide-up">
       <div className="max-w-lg mx-auto bg-white rounded-2xl shadow-2xl border border-[#E2E8F0] overflow-hidden">
         <div className="flex items-start gap-3 p-4">
-          <div className="w-12 h-12 rounded-xl bg-[#C28A78] flex items-center justify-center flex-shrink-0">
-            <span className="brand-wordmark text-white text-sm">
-              LetHub
-            </span>
+          <div className="w-12 h-12 rounded-xl bg-white border border-[#E5E7EB] flex items-center justify-center flex-shrink-0 overflow-hidden p-1">
+            <img src={BRAND_LOGO_SRC} alt="LetHub" className="h-full w-full object-contain" />
           </div>
 
           <div className="flex-1 min-w-0">

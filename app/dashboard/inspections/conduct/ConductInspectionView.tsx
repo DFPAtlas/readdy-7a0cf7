@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { isDemoAccount } from "@/lib/demoMode";
 import { ROOM_TEMPLATES, templateFor } from "@/lib/inspectionTemplates";
@@ -41,9 +41,7 @@ function errorMessage(err: unknown, fallback: string): string {
   return fallback;
 }
 
-export default function ConductInspectionPage() {
-  const params = useParams<{ id: string }>();
-  const inspectionId = params.id;
+export default function ConductInspectionView({ inspectionId }: { inspectionId: string }) {
   const router = useRouter();
 
   const [phase, setPhase] = useState<Phase>("loading");
@@ -160,7 +158,7 @@ export default function ConductInspectionPage() {
           return;
         }
         if (full.inspection.status === "completed") {
-          router.replace(`/dashboard/inspections/${inspectionId}/report`);
+          router.replace(`/dashboard/inspections/report?id=${inspectionId}`);
           return;
         }
         if (full.inspection.status === "cancelled") {
@@ -348,7 +346,7 @@ export default function ConductInspectionPage() {
       });
       savedVersion.current = version.current;
       clearLocalDraft(inspectionId);
-      router.push(`/dashboard/inspections/${inspectionId}/report`);
+      router.push(`/dashboard/inspections/report?id=${inspectionId}`);
     } catch (err) {
       setCompleting(false);
       showToast(errorMessage(err, "The inspection couldn't be completed. Your work is still saved; try again."));

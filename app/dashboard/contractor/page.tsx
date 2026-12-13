@@ -7,7 +7,6 @@ import { supabase } from "@/lib/supabaseClient";
 import { isDemoAccount } from "@/lib/demoMode";
 import { contractorJobs as mockJobs, contractorDocs as mockDocs, contractorProfile as mockProfile, performanceStats as mockStats } from "./ContractorData";
 import { JOB_ASSIGNMENT_STATUS, getStatusConfig } from "@/lib/contractorSystem";
-import ContractorActionCentre from "@/components/dashboard/ContractorActionCentre";
 import { reportLoadError } from "@/lib/loadError";
 
 const statusConfig: Record<string, { color: string; bg: string; icon: string }> = {
@@ -16,23 +15,45 @@ const statusConfig: Record<string, { color: string; bg: string; icon: string }> 
   Approved: { color: "text-[#14B8A6]", bg: "bg-[#14B8A6]/10", icon: "ri-check-line" },
   Scheduled: { color: "text-[#8B5CF6]", bg: "bg-[#8B5CF6]/10", icon: "ri-calendar-check-line" },
   "In Progress": { color: "text-[#C28A78]", bg: "bg-[#C28A78]/10", icon: "ri-tools-line" },
+  "Awaiting Confirmation": { color: "text-[#8B5CF6]", bg: "bg-[#8B5CF6]/10", icon: "ri-question-answer-line" },
   Completed: { color: "text-[#7A9A7E]", bg: "bg-[#7A9A7E]/10", icon: "ri-check-double-line" },
+  Closed: { color: "text-[#94A3B8]", bg: "bg-[#94A3B8]/10", icon: "ri-archive-line" },
   Cancelled: { color: "text-[#94A3B8]", bg: "bg-[#94A3B8]/10", icon: "ri-close-line" },
+  "Status unavailable": { color: "text-[#94A3B8]", bg: "bg-[#94A3B8]/10", icon: "ri-question-line" },
 };
 
 interface ContJob {
   id: string; title: string; description: string; property: string; address: string;
   status: string; priority: string; category: string; assignedDate: string; dueDate: string;
-  quoteTotal?: number; completedDate?: string; rating?: number;
+  quoteTotal?: number; completedDate?: string; rating?: number; hasApprovedQuote?: boolean;
 }
 
-function mapJobStatus(dbStatus: string): string {
-  const s = (dbStatus || "").toLowerCase();
-  if (s === "reported" || s === "open") return "Assigned";
+const EARLY_STAGES = [
+  "reported",
+  "open",
+  "triage",
+  "awaiting_approval",
+  "finding_contractor",
+  "quote_requested",
+  "quote_received",
+];
+
+function normalizeJobStatus(raw: unknown): string {
+  if (typeof raw !== "string") return "";
+  return raw.trim().toLowerCase().replace(/[\s_]+/g, "_");
+}
+
+function mapJobStatus(dbStatus: unknown): string {
+  const s = normalizeJobStatus(dbStatus);
+  if (s === "scheduled" || s === "appointment_scheduled") return "Scheduled";
   if (s === "in_progress") return "In Progress";
+  if (s === "awaiting_confirmation") return "Awaiting Confirmation";
   if (s === "completed" || s === "resolved") return "Completed";
+  if (s === "closed") return "Closed";
   if (s === "cancelled") return "Cancelled";
-  return "Assigned";
+  if (s === "") return "Status unavailable";
+  if (EARLY_STAGES.includes(s)) return "Assigned";
+  return "Status unavailable";
 }
 
 function timeAgo(dateStr: string): string {
@@ -131,14 +152,19 @@ export default function ContractorPortalPage() {
         const built: ContJob[] = mJobs.map((j: any) => {
           const prop = propMap.get(j.property_id);
           const quote = quoteMap.get(j.id);
+          const projectedStatus = mapJobStatus(j.status);
+          const usesEarlyStageDisplay = projectedStatus === "Assigned";
           return {
             id: j.id, title: j.title || "Untitled Job", description: j.description || "",
             property: prop ? prop.line1 : "Unknown", address: prop ? `${prop.line1}, ${prop.city} ${prop.postcode}` : "",
-            status: quote ? (quote.status === "approved" ? "Approved" : "Quoted") : mapJobStatus(j.status),
+            status: usesEarlyStageDisplay
+              ? (quote ? (quote.status === "approved" ? "Approved" : "Quoted") : "Assigned")
+              : projectedStatus,
             priority: "Medium", category: "\u2014",
             assignedDate: timeAgo(j.created_at), dueDate: "\u2014",
             quoteTotal: quote?.total_amount || undefined,
             completedDate: j.status === "completed" ? timeAgo(j.created_at) : undefined,
+            hasApprovedQuote: quote?.status === "approved",
           };
         });
 
@@ -153,36 +179,13 @@ export default function ContractorPortalPage() {
     fetchData();
   }, []);
 
-  const activeJobs = jobs.filter((j) => j.status !== "Completed" && j.status !== "Cancelled");
+  const activeJobs = jobs.filter((j) => j.status !== "Completed" && j.status !== "Cancelled" && j.status !== "Closed" && j.status !== "Status unavailable");
   const pendingQuotes = jobs.filter((j) => j.status === "Assigned");
   const inProgress = jobs.filter((j) => j.status === "In Progress" || j.status === "Scheduled" || j.status === "Approved");
   const completedJobs = jobs.filter((j) => j.status === "Completed");
   const approvedQuoteTotal = jobs
-    .filter((j) => j.status === "Approved" || j.status === "Completed")
+    .filter((j) => j.hasApprovedQuote)
     .reduce((sum, j) => sum + (Number(j.quoteTotal) || 0), 0);
-
-  const actionItems = [
-    ...pendingQuotes.map((j) => ({
-      id: `quote-${j.id}`,
-      contractorId: j.id,
-      contractorName: j.title,
-      trade: j.category,
-      issue: "Submit your quote",
-      deadline: j.dueDate,
-      priority: "high" as const,
-      actionLabel: "Submit Quote",
-    })),
-    ...inProgress.map((j) => ({
-      id: `complete-${j.id}`,
-      contractorId: j.id,
-      contractorName: j.title,
-      trade: j.category,
-      issue: "Submit completion evidence",
-      deadline: j.dueDate,
-      priority: "medium" as const,
-      actionLabel: "Complete",
-    })),
-  ].slice(0, 5);
 
   if (loading) {
     return (
@@ -259,7 +262,9 @@ export default function ContractorPortalPage() {
           ))}
         </div>
 
-        <ContractorActionCentre actions={actionItems} />
+        <div className="bg-white rounded-xl border border-[#D5D9D5] p-4">
+          <p className="text-sm text-[#687068]">This overview is read-only. Use the Quotes and Jobs tabs to review records. Quotes and completion evidence can&rsquo;t be submitted from this page.</p>
+        </div>
 
         {/* Tabs */}
         <div className="bg-white rounded-xl border border-[#D5D9D5] overflow-hidden">
@@ -398,26 +403,35 @@ export default function ContractorPortalPage() {
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-semibold text-[#3A3F3A]">Documents</h3>
                 </div>
-                {docs.length === 0 ? (
-                  <p className="text-sm text-[#94A3B8] py-4 text-center">
-                    Manage your insurance, certificates and invoices on the{" "}
-                    <Link href="/dashboard/contractor/documents" className="text-[#C28A78] font-medium hover:underline">Documents page</Link>.
-                  </p>
+                {demoStats ? (
+                  <>
+                    <p className="text-xs font-medium text-[#687068]">Sample contractor documents (demo only)</p>
+                    {docs.length === 0 ? (
+                      <p className="text-sm text-[#94A3B8] py-4 text-center">No sample contractor documents available.</p>
+                    ) : (
+                      docs.map((doc) => (
+                        <div key={doc.id} className="flex items-center justify-between p-3 bg-[#F8FAFC] rounded-lg border border-[#D5D9D5]">
+                          <div className="flex items-center gap-3">
+                            <div className={`w-8 h-8 ${doc.color} rounded-lg flex items-center justify-center flex-shrink-0`}>
+                              <i className={`${doc.icon} text-white text-sm`}></i>
+                            </div>
+                            <div>
+                              <p className="text-sm font-medium text-[#3A3F3A]">{doc.name}</p>
+                              <p className="text-xs text-[#687068]">{doc.type} · {doc.date} · {doc.size}</p>
+                            </div>
+                          </div>
+                          <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full ${doc.status === "Valid" ? "bg-[#10B981]/10 text-[#10B981]" : doc.status === "Expiring Soon" ? "bg-[#F59E0B]/10 text-[#F59E0B]" : "bg-[#EF4444]/10 text-[#EF4444]"}`}>{doc.status}</span>
+                        </div>
+                      ))
+                    )}
+                  </>
                 ) : (
-                  docs.map((doc) => (
-                    <div key={doc.id} className="flex items-center justify-between p-3 bg-[#F8FAFC] rounded-lg border border-[#D5D9D5]">
-                      <div className="flex items-center gap-3">
-                        <div className={`w-8 h-8 ${doc.color} rounded-lg flex items-center justify-center flex-shrink-0`}>
-                          <i className={`${doc.icon} text-white text-sm`}></i>
-                        </div>
-                        <div>
-                          <p className="text-sm font-medium text-[#3A3F3A]">{doc.name}</p>
-                          <p className="text-xs text-[#687068]">{doc.type} · {doc.date} · {doc.size}</p>
-                        </div>
-                      </div>
-                      <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full ${doc.status === "Valid" ? "bg-[#10B981]/10 text-[#10B981]" : doc.status === "Expiring Soon" ? "bg-[#F59E0B]/10 text-[#F59E0B]" : "bg-[#EF4444]/10 text-[#EF4444]"}`}>{doc.status}</span>
-                    </div>
-                  ))
+                  <div className="space-y-3">
+                    <p className="text-sm text-[#687068]">Your document records aren&rsquo;t available in this portal yet.</p>
+                    <p className="text-sm text-[#94A3B8]">
+                      <Link href="/dashboard/contractor/documents" className="text-[#C28A78] font-medium hover:underline">About contractor documents</Link>
+                    </p>
+                  </div>
                 )}
               </div>
             )}

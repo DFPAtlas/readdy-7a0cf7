@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabaseClient";
 import { AgencyBranding } from "@/lib/agencyBranding";
+import { BRAND_LOGO_SRC } from "@/components/BrandLogo";
 
 const DEMO_AGENCY_ID = "a0000000-0000-0000-0000-000000000001";
 
@@ -142,7 +143,10 @@ export function PortalBrandingHeader({
                 {branding.logoUrl ? (
                   <img src={branding.logoUrl} alt={branding.agencyName} className="h-7 w-auto object-contain" />
                 ) : (
-                  <span className="font-['Pacifico'] text-xl" style={{ color: primary }}>{branding.agencyName}</span>
+                  <>
+                    <img src={BRAND_LOGO_SRC} alt="" className="h-7 w-7 rounded-md object-contain" />
+                    <span className="font-['Pacifico'] text-xl" style={{ color: primary }}>{branding.agencyName}</span>
+                  </>
                 )}
               </Link>
             ) : (
@@ -150,7 +154,10 @@ export function PortalBrandingHeader({
                 {branding.logoUrl ? (
                   <img src={branding.logoUrl} alt={branding.agencyName} className="h-7 w-auto object-contain" />
                 ) : (
-                  <span className="font-['Pacifico'] text-xl" style={{ color: primary }}>{branding.agencyName}</span>
+                  <>
+                    <img src={BRAND_LOGO_SRC} alt="" className="h-7 w-7 rounded-md object-contain" />
+                    <span className="font-['Pacifico'] text-xl" style={{ color: primary }}>{branding.agencyName}</span>
+                  </>
                 )}
               </Link>
             )}

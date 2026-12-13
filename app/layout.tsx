@@ -10,7 +10,7 @@ import CookieConsentBanner from "@/components/CookieConsentBanner";
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#C28A78",
+  themeColor: "#0A1F44",
 };
 
 export const metadata: Metadata = {
@@ -32,8 +32,13 @@ export const metadata: Metadata = {
   },
   manifest: "/manifest.webmanifest",
   icons: {
-    icon: "/icon.svg",
-    apple: "/icons/apple-touch-icon.png",
+    icon: [
+      { url: "https://static.readdy.ai/image/9488891b00282eb843a12fa42ac0ead8/4c907c13c74a4d0af1735d2d8908f02c.png", type: "image/png", sizes: "any" },
+    ],
+    shortcut: "https://static.readdy.ai/image/9488891b00282eb843a12fa42ac0ead8/4c907c13c74a4d0af1735d2d8908f02c.png",
+    apple: [
+      { url: "https://static.readdy.ai/image/9488891b00282eb843a12fa42ac0ead8/4c907c13c74a4d0af1735d2d8908f02c.png", type: "image/png", sizes: "any" },
+    ],
   },
   applicationName: "LetHub",
   formatDetection: {

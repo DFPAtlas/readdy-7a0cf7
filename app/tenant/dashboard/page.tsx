@@ -45,6 +45,47 @@ interface TenancyDocument {
   status: "available" | "expired" | "unavailable";
 }
 
+interface TicketStatusView {
+  label: string;
+  badge: string;
+  icon: string;
+  iconColor: string;
+}
+
+const TICKET_STATUS_NEUTRAL: TicketStatusView = {
+  label: "Status unavailable",
+  badge: "bg-[#F1F5F9] text-[#94A3B8]",
+  icon: "ri-question-line",
+  iconColor: "text-[#94A3B8]",
+};
+
+const TICKET_STATUS_VIEWS: Record<string, TicketStatusView> = {
+  reported: { label: "Reported", badge: "bg-[#3B82F6]/10 text-[#3B82F6]", icon: "ri-flag-line", iconColor: "text-[#3B82F6]" },
+  open: { label: "Open", badge: "bg-[#F59E0B]/10 text-[#F59E0B]", icon: "ri-time-line", iconColor: "text-[#F59E0B]" },
+  triage: { label: "Under Review", badge: "bg-[#8B5CF6]/10 text-[#8B5CF6]", icon: "ri-search-line", iconColor: "text-[#8B5CF6]" },
+  "under review": { label: "Under Review", badge: "bg-[#8B5CF6]/10 text-[#8B5CF6]", icon: "ri-search-line", iconColor: "text-[#8B5CF6]" },
+  "awaiting approval": { label: "Under Review", badge: "bg-[#8B5CF6]/10 text-[#8B5CF6]", icon: "ri-search-line", iconColor: "text-[#8B5CF6]" },
+  "finding contractor": { label: "Under Review", badge: "bg-[#8B5CF6]/10 text-[#8B5CF6]", icon: "ri-search-line", iconColor: "text-[#8B5CF6]" },
+  "quote requested": { label: "Under Review", badge: "bg-[#8B5CF6]/10 text-[#8B5CF6]", icon: "ri-search-line", iconColor: "text-[#8B5CF6]" },
+  "quote received": { label: "Under Review", badge: "bg-[#8B5CF6]/10 text-[#8B5CF6]", icon: "ri-search-line", iconColor: "text-[#8B5CF6]" },
+  scheduled: { label: "Scheduled", badge: "bg-[#14B8A6]/10 text-[#14B8A6]", icon: "ri-calendar-check-line", iconColor: "text-[#14B8A6]" },
+  "appointment scheduled": { label: "Scheduled", badge: "bg-[#14B8A6]/10 text-[#14B8A6]", icon: "ri-calendar-check-line", iconColor: "text-[#14B8A6]" },
+  "in progress": { label: "In Progress", badge: "bg-[#C28A78]/10 text-[#C28A78]", icon: "ri-tools-line", iconColor: "text-[#C28A78]" },
+  "awaiting confirmation": { label: "Awaiting Confirmation", badge: "bg-[#8B5CF6]/10 text-[#8B5CF6]", icon: "ri-question-answer-line", iconColor: "text-[#8B5CF6]" },
+  completed: { label: "Completed", badge: "bg-[#7A9A7E]/10 text-[#7A9A7E]", icon: "ri-check-line", iconColor: "text-[#7A9A7E]" },
+  closed: { label: "Closed", badge: "bg-[#94A3B8]/10 text-[#94A3B8]", icon: "ri-archive-line", iconColor: "text-[#94A3B8]" },
+  cancelled: { label: "Cancelled", badge: "bg-[#94A3B8]/10 text-[#94A3B8]", icon: "ri-close-circle-line", iconColor: "text-[#94A3B8]" },
+};
+
+function getTicketStatusView(status: unknown): TicketStatusView {
+  if (typeof status !== "string") return TICKET_STATUS_NEUTRAL;
+  const key = status.trim().toLowerCase().replace(/[_\s]+/g, " ").trim();
+  if (!key) return TICKET_STATUS_NEUTRAL;
+  return Object.prototype.hasOwnProperty.call(TICKET_STATUS_VIEWS, key)
+    ? TICKET_STATUS_VIEWS[key]
+    : TICKET_STATUS_NEUTRAL;
+}
+
 const demoTenancy: TenancyData = {
   ref: "TEN-2024-0042",
   startDate: "1 Jun 2024",
@@ -277,8 +318,8 @@ export default function TenantDashboardPage() {
             id: m.id,
             title: m.title || "Maintenance Request",
             description: m.description || "",
-            status: m.status || "Open",
-            priority: "Medium",
+            status: typeof m.status === "string" ? m.status : "",
+            priority: "Priority unavailable",
             date: m.created_at ? new Date(m.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "",
           })));
         }
@@ -346,6 +387,7 @@ export default function TenantDashboardPage() {
         }
       }
 
+      setSessionReady(true);
       setLoading(false);
     };
 
@@ -477,20 +519,12 @@ export default function TenantDashboardPage() {
     archived: "bg-[#94A3B8]/10 text-[#687068]",
   };
 
-  const statusBadge: Record<string, string> = {
-    "Under Review": "bg-[#8B5CF6]/10 text-[#8B5CF6]",
-    Completed: "bg-[#7A9A7E]/10 text-[#7A9A7E]",
-    Open: "bg-[#F59E0B]/10 text-[#F59E0B]",
-    Scheduled: "bg-[#14B8A6]/10 text-[#14B8A6]",
-    "in_progress": "bg-[#3B82F6]/10 text-[#3B82F6]",
-    completed: "bg-[#7A9A7E]/10 text-[#7A9A7E]",
-  };
-
   const priorityBadge: Record<string, string> = {
     Low: "bg-[#7A9A7E]/10 text-[#7A9A7E]",
     Medium: "bg-[#F59E0B]/10 text-[#F59E0B]",
     High: "bg-[#EF4444]/10 text-[#EF4444]",
     Emergency: "bg-[#EF4444] text-white",
+    "Priority unavailable": "bg-[#F1F5F9] text-[#687068]",
   };
 
   const docKindConfig: Record<string, { icon: string; color: string; bg: string }> = {
@@ -988,13 +1022,11 @@ export default function TenantDashboardPage() {
                   </div>
                 ) : (
                   tickets.map((ticket) => {
-                    const s = ticket.status.toLowerCase();
-                    const sIcon = s === "completed" ? "ri-check-line" : s.includes("under") ? "ri-search-line" : "ri-time-line";
-                    const sColor = statusBadge[ticket.status]?.split(" ")[1] || "text-[#94A3B8]";
+                    const statusView = getTicketStatusView(ticket.status);
                     return (
                       <div key={ticket.id} className="flex items-start gap-3 px-5 py-4">
-                        <div className={`w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 ${statusBadge[ticket.status] || "bg-[#F1F5F9]"} bg-opacity-20`}>
-                          <i className={`${sIcon} ${sColor} text-sm`}></i>
+                        <div className={`w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 ${statusView.badge} bg-opacity-20`}>
+                          <i className={`${statusView.icon} ${statusView.iconColor} text-sm`}></i>
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center justify-between gap-2">
@@ -1003,7 +1035,7 @@ export default function TenantDashboardPage() {
                           </div>
                           <p className="text-xs text-[#687068] mt-0.5">{ticket.description}</p>
                           <div className="flex items-center gap-2 mt-2">
-                            <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full ${statusBadge[ticket.status]}`}>{ticket.status}</span>
+                            <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full ${statusView.badge}`}>{statusView.label}</span>
                             <span className="text-xs text-[#94A3B8]">{ticket.date}</span>
                           </div>
                         </div>
@@ -1438,6 +1470,11 @@ export default function TenantDashboardPage() {
             </div>
 
             <form onSubmit={handleReportSubmit} className="p-6 space-y-4" data-readdy-form>
+              <p className="text-xs leading-relaxed text-[#687068] bg-[#FBF9F4] border border-[#D5D9D5] px-4 py-3 rounded-lg">
+                {demoMode
+                  ? "This is a practice form. It won't save a repair or contact anyone."
+                  : "This form doesn't send an emergency alert. For an urgent repair, use the emergency or out-of-hours contact details your letting agent provided. Don't wait for a reply here."}
+              </p>
               {reportError && (
                 <div className="bg-[#EF4444]/10 text-[#EF4444] text-sm px-4 py-3 rounded-lg flex items-center gap-2">
                   <div className="w-4 h-4 flex items-center justify-center">
@@ -1544,7 +1581,7 @@ export default function TenantDashboardPage() {
       {reportSuccess && (
         <div className="fixed bottom-6 right-6 z-50 bg-[#7A9A7E] text-white text-sm font-medium px-4 py-3 rounded-lg shadow-lg flex items-center gap-2">
           <i className="ri-check-line"></i>
-          Repair reported! Your letting agent will be in touch.
+          {demoMode ? "Practice completed. No repair report was sent." : "Repair report saved."}
         </div>
       )}
 

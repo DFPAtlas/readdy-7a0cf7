@@ -128,6 +128,7 @@ export async function fetchMaintenanceJobs(): Promise<MaintenanceJobListItem[]> 
         ? contractorMap.get(row.assigned_contractor_profile_id) ?? "—"
         : "—",
       targetDate: formatDate(row.target_date),
+      targetDateIso: row.target_date ?? null,
       reportedDate: formatDate(row.created_at),
       estimatedCost: formatCost(row.estimated_cost),
       nextAction: statusConfig.description,

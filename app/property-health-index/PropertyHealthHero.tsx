@@ -43,6 +43,12 @@ export default function PropertyHealthHero() {
           </div>
           <div className="relative">
             <div className="bg-white/5 backdrop-blur-sm border border-white/10 rounded-2xl p-8">
+              <div className="flex items-center justify-center gap-2 mb-5">
+                <i className="ri-information-line text-[#10B981] text-xs w-4 h-4 flex items-center justify-center"></i>
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-white/70 border border-white/15 rounded-full px-3 py-1">
+                  Illustrative portfolio example
+                </span>
+              </div>
               <div className="text-center mb-6">
                 <p className="text-sm text-white/60 mb-1">Portfolio Average</p>
                 <div className="flex items-baseline justify-center gap-1">
@@ -71,10 +77,9 @@ export default function PropertyHealthHero() {
                   </div>
                 ))}
               </div>
-            </div>
-            <div className="absolute -bottom-4 -right-4 bg-[#10B981] text-[#0F1A15] rounded-xl px-4 py-3 text-xs font-bold shadow-lg">
-              <i className="ri-arrow-up-line mr-1"></i>
-              +12% Portfolio health improvement across LetHub users
+              <p className="text-[10px] text-white/40 text-center mt-5 leading-relaxed">
+                Sample scores shown for illustration only. Calculate your own score below.
+              </p>
             </div>
           </div>
         </div>

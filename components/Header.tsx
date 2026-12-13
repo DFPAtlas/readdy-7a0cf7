@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import BrandLogo from "@/components/BrandLogo";
 
 const navGroups = [
   {
@@ -91,12 +92,10 @@ export default function Header() {
   };
 
   return (
-    <header className={`fixed top-0 left-0 right-0 z-50 transition-transform duration-300 ${hidden ? '-translate-y-full' : 'translate-y-0'} ${scrolled ? 'bg-[#FBF9F4]/95 shadow-[0_1px_20px_rgba(0,0,0,0.06)] border-stone-200' : 'bg-[#FBF9F4]/90 border-transparent'} backdrop-blur-md border-b`}>
+    <header className={`fixed top-0 left-0 right-0 z-50 transition-transform duration-300 ${hidden ? '-translate-y-full' : 'translate-y-0'} ${scrolled ? 'bg-[color:var(--lh-ivory-95)] shadow-[0_1px_20px_rgba(6,20,44,0.08)] border-[color:var(--lh-border)]' : 'bg-[color:var(--lh-ivory-90)] border-transparent'} backdrop-blur-md border-b`}>
       <div className="w-full px-6 lg:px-12">
         <div className="flex items-center justify-between h-16">
-          <Link href="/" className="block flex-shrink-0">
-            <span className="brand-wordmark text-2xl leading-none text-[#3A3F3A]">LetHub</span>
-          </Link>
+          <BrandLogo href="/" size="lg" tone="navy" showWordmark={false} className="flex-shrink-0" />
 
           <nav className="hidden md:flex items-center gap-1" ref={dropdownRef}>
             {navGroups.map((group) => {
@@ -107,8 +106,8 @@ export default function Header() {
                     href={group.href}
                     className={`text-sm font-medium px-3 py-2 rounded-lg transition-colors whitespace-nowrap ${
                       isActive(group.href)
-                        ? "text-[#C28A78] bg-[#C28A78]/8"
-                        : "text-stone-600 hover:text-[#C28A78] hover:bg-[#C28A78]/5"
+                        ? "text-[color:var(--lh-navy)] bg-[color:var(--lh-gold-20)]"
+                        : "text-[color:var(--lh-slate)] hover:text-[color:var(--lh-navy)] hover:bg-[color:var(--lh-gold-12)]"
                     }`}
                   >
                     {group.label}
@@ -122,8 +121,8 @@ export default function Header() {
                     onMouseEnter={() => setOpenDropdown(group.label)}
                     className={`flex items-center gap-1 text-sm font-medium px-3 py-2 rounded-lg transition-colors whitespace-nowrap ${
                       isGroupActive(group)
-                        ? "text-[#C28A78] bg-[#C28A78]/8"
-                        : "text-stone-600 hover:text-[#C28A78] hover:bg-[#C28A78]/5"
+                        ? "text-[color:var(--lh-navy)] bg-[color:var(--lh-gold-20)]"
+                        : "text-[color:var(--lh-slate)] hover:text-[color:var(--lh-navy)] hover:bg-[color:var(--lh-gold-12)]"
                     }`}
                   >
                     {group.label}
@@ -132,7 +131,7 @@ export default function Header() {
                   {openDropdown === group.label && (
                     <div
                       onMouseLeave={() => setOpenDropdown(null)}
-                      className="absolute top-full left-0 mt-1 bg-white rounded-xl border border-stone-100 shadow-lg py-1 min-w-[180px] z-50"
+                      className="absolute top-full left-0 mt-1 bg-white rounded-xl border border-[color:var(--lh-border)] shadow-lg py-1 min-w-[180px] z-50"
                     >
                       {group.children.map((child) => (
                         <Link
@@ -140,8 +139,8 @@ export default function Header() {
                           href={child.href}
                           className={`block text-sm px-4 py-2.5 transition-colors whitespace-nowrap ${
                             isActive(child.href)
-                              ? "text-[#C28A78] bg-[#C28A78]/5"
-                              : "text-stone-600 hover:text-[#C28A78] hover:bg-[#C28A78]/3"
+                              ? "text-[color:var(--lh-navy)] bg-[color:var(--lh-gold-12)]"
+                              : "text-[color:var(--lh-slate)] hover:text-[color:var(--lh-navy)] hover:bg-[color:var(--lh-gold-08)]"
                           }`}
                         >
                           {child.label}
@@ -159,15 +158,15 @@ export default function Header() {
               href="/login"
               className={`text-sm font-medium transition-colors whitespace-nowrap px-4 py-2 rounded-lg ${
                 pathname === "/login"
-                  ? "text-[#C28A78] bg-[#C28A78]/8"
-                  : "text-stone-600 hover:text-[#C28A78] hover:bg-[#C28A78]/5"
+                  ? "text-[color:var(--lh-navy)] bg-[color:var(--lh-gold-20)]"
+                  : "text-[color:var(--lh-slate)] hover:text-[color:var(--lh-navy)] hover:bg-[color:var(--lh-gold-12)]"
               }`}
             >
               Sign in
             </Link>
             <Link
               href="/demo"
-              className="text-sm font-medium text-[#C28A78] border border-[#C28A78]/30 hover:bg-[#C28A78]/5 transition-colors whitespace-nowrap px-4 py-2 rounded-lg"
+              className="text-sm font-medium bg-[color:var(--lh-gold)] text-[color:var(--lh-navy)] border border-[color:var(--lh-antique)] hover:bg-[color:var(--lh-antique)] hover:text-[color:var(--lh-navy)] transition-colors whitespace-nowrap px-4 py-2 rounded-lg"
             >
               View Demo
             </Link>
@@ -178,13 +177,13 @@ export default function Header() {
             onClick={() => setMobileOpen(!mobileOpen)}
             aria-label="Toggle menu"
           >
-            <i className={mobileOpen ? "ri-close-line text-xl text-[#3A3F3A]" : "ri-menu-line text-xl text-[#3A3F3A]"}></i>
+            <i className={mobileOpen ? "ri-close-line text-xl text-[color:var(--lh-navy)]" : "ri-menu-line text-xl text-[color:var(--lh-navy)]"}></i>
           </button>
         </div>
       </div>
 
       {mobileOpen && (
-        <div className="md:hidden bg-[#FBF9F4] border-t border-stone-100 px-6 py-4 shadow-lg">
+        <div className="md:hidden bg-[color:var(--lh-ivory)] border-t border-[color:var(--lh-border)] px-6 py-4 shadow-lg">
           <div className="flex flex-col gap-1">
             {navGroups.map((group) => {
               if (!group.children) {
@@ -195,8 +194,8 @@ export default function Header() {
                     onClick={() => setMobileOpen(false)}
                     className={`text-sm font-medium px-3 py-2.5 rounded-lg transition-colors ${
                       isActive(group.href)
-                        ? "text-[#C28A78] bg-[#C28A78]/8"
-                        : "text-stone-600 hover:bg-[#C28A78]/5"
+                        ? "text-[color:var(--lh-navy)] bg-[color:var(--lh-gold-20)]"
+                        : "text-[color:var(--lh-slate)] hover:bg-[color:var(--lh-gold-12)]"
                     }`}
                   >
                     {group.label}
@@ -205,7 +204,7 @@ export default function Header() {
               }
               return (
                 <div key={group.label}>
-                  <p className="text-xs font-semibold text-[#94A3B8] uppercase tracking-wider px-3 py-2">
+                  <p className="text-xs font-semibold text-[color:var(--lh-muted)] uppercase tracking-wider px-3 py-2">
                     {group.label}
                   </p>
                   {group.children.map((child) => (
@@ -215,8 +214,8 @@ export default function Header() {
                       onClick={() => setMobileOpen(false)}
                       className={`block text-sm pl-6 pr-3 py-2.5 rounded-lg transition-colors ${
                         isActive(child.href)
-                          ? "text-[#C28A78] bg-[#C28A78]/5"
-                          : "text-stone-600 hover:bg-[#C28A78]/5"
+                          ? "text-[color:var(--lh-navy)] bg-[color:var(--lh-gold-12)]"
+                          : "text-[color:var(--lh-slate)] hover:bg-[color:var(--lh-gold-12)]"
                       }`}
                     >
                       {child.label}
@@ -225,14 +224,14 @@ export default function Header() {
                 </div>
               );
             })}
-            <div className="flex flex-col gap-2 pt-3 mt-2 border-t border-stone-100">
+            <div className="flex flex-col gap-2 pt-3 mt-2 border-t border-[color:var(--lh-border)]">
               <Link
                 href="/login"
                 onClick={() => setMobileOpen(false)}
                 className={`text-sm font-medium px-3 py-2.5 rounded-lg ${
                   pathname === "/login"
-                    ? "text-[#C28A78] bg-[#C28A78]/8"
-                    : "text-stone-600 hover:bg-[#C28A78]/5"
+                    ? "text-[color:var(--lh-navy)] bg-[color:var(--lh-gold-20)]"
+                    : "text-[color:var(--lh-slate)] hover:bg-[color:var(--lh-gold-12)]"
                 }`}
               >
                 Sign in
@@ -240,7 +239,7 @@ export default function Header() {
               <Link
                 href="/demo"
                 onClick={() => setMobileOpen(false)}
-                className="text-sm font-medium text-[#C28A78] border border-[#C28A78]/30 px-4 py-2.5 rounded-lg text-center"
+                className="text-sm font-medium bg-[color:var(--lh-gold)] text-[color:var(--lh-navy)] border border-[color:var(--lh-antique)] px-4 py-2.5 rounded-lg text-center"
               >
                 View Demo
               </Link>

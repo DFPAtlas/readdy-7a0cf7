@@ -78,6 +78,8 @@ export default function RentCollectionPage() {
   const [showRecordModal, setShowRecordModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [isDemo, setIsDemo] = useState(false);
   const [rentData, setRentData] = useState<RentRecord[]>([]);
   const [paymentHistory, setPaymentHistory] = useState<PaymentHistory[]>([]);
   const [financialActions, setFinancialActions] = useState<FinancialActionItem[]>([]);
@@ -109,6 +111,11 @@ export default function RentCollectionPage() {
   }
 
   async function fetchTenantPaymentHistory(tenantId: string, tenantName: string) {
+    if (!tenantId) {
+      setDetailPaymentHistory([]);
+      setDetailHistoryLoading(false);
+      return;
+    }
     setDetailHistoryLoading(true);
     try {
       if (isDemoAccount()) {
@@ -287,6 +294,7 @@ export default function RentCollectionPage() {
 
   useEffect(() => {
     if (isDemoAccount()) {
+      setIsDemo(true);
       setRentData(demoRentData);
       setPaymentHistory(demoHistory);
       setFinancialActions(demoFinancialActions);
@@ -327,14 +335,34 @@ export default function RentCollectionPage() {
         const propMap = new Map<string, any>();
         (properties || []).forEach((p: any) => propMap.set(p.id, p));
 
-        const tenantByProperty = new Map<string, string>();
-        (tenancyParties || []).forEach((tp: any) => {
-          const tncy = tenancies?.find((t: any) => t.id === tp.tenancy_id);
-          if (tncy && tp.is_lead) tenantByProperty.set(tncy.property_id, tp.tenant_id);
-        });
-
         const tenantMap = new Map<string, string>();
         (tenants || []).forEach((t: any) => tenantMap.set(t.id, t.full_name || "Unknown"));
+
+        const tenancyById = new Map<string, any>();
+        (tenancies || []).forEach((t: any) => tenancyById.set(t.id, t));
+
+        const leadIdsByTenancy = new Map<string, Set<string>>();
+        (tenancyParties || []).forEach((tp: any) => {
+          if (!tp.is_lead) return;
+          const leadTenantId = typeof tp.tenant_id === "string" ? tp.tenant_id.trim() : "";
+          if (!leadTenantId || !tp.tenancy_id) return;
+          const existing = leadIdsByTenancy.get(tp.tenancy_id) || new Set<string>();
+          existing.add(leadTenantId);
+          leadIdsByTenancy.set(tp.tenancy_id, existing);
+        });
+
+        function resolveLeadTenant(payment: any): { tenantId: string; tenantName: string } {
+          const unresolved = { tenantId: "", tenantName: "—" };
+          const tenancyKey = typeof payment?.tenancy_id === "string" ? payment.tenancy_id.trim() : "";
+          if (!tenancyKey) return unresolved;
+          const tenancy = tenancyById.get(tenancyKey);
+          if (!tenancy || !tenancy.property_id || tenancy.property_id !== payment?.property_id) return unresolved;
+          const leadIds = leadIdsByTenancy.get(tenancyKey);
+          if (!leadIds || leadIds.size !== 1) return unresolved;
+          const leadTenantId = Array.from(leadIds)[0];
+          if (!tenantMap.has(leadTenantId)) return unresolved;
+          return { tenantId: leadTenantId, tenantName: tenantMap.get(leadTenantId) as string };
+        }
 
         const now = new Date();
         const thisMonth = now.getMonth();
@@ -348,8 +376,9 @@ export default function RentCollectionPage() {
         const rentRecords: RentRecord[] = livePayments.map((p: any) => {
           const prop = propMap.get(p.property_id);
           const propName = prop ? prop.line1 : p.property_id?.slice(0, 8) || "Unknown";
-          const tenantId = tenantByProperty.get(p.property_id);
-          const tenantName = tenantId ? tenantMap.get(tenantId) || "Unknown" : "—";
+          const lead = resolveLeadTenant(p);
+          const tenantId = lead.tenantId;
+          const tenantName = lead.tenantName;
           const isPaid = p.status === "paid";
           const isOverdue = !isPaid && new Date(p.due_date) < now;
 
@@ -376,11 +405,11 @@ export default function RentCollectionPage() {
           .slice(0, 20)
           .map((p: any) => {
             const prop = propMap.get(p.property_id);
-            const tenantId = tenantByProperty.get(p.property_id);
+            const lead = resolveLeadTenant(p);
             return {
               id: p.id,
               property: prop ? prop.line1 : "Unknown",
-              tenant: tenantId ? tenantMap.get(tenantId) || "Unknown" : "—",
+              tenant: lead.tenantName,
               amount: p.amount || 0,
               date: p.paid_date ? formatDateStr(p.paid_date) : "—",
               method: p.method || "—",
@@ -391,9 +420,10 @@ export default function RentCollectionPage() {
         setPaymentHistory(history);
         setFinancialActions([]);
       } catch (err: any) {
-        setRentData(demoRentData);
-        setPaymentHistory(demoHistory);
-        setFinancialActions(demoFinancialActions);
+        setRentData([]);
+        setPaymentHistory([]);
+        setFinancialActions([]);
+        setLoadFailed(true);
       } finally {
         setLoading(false);
       }
@@ -420,7 +450,16 @@ export default function RentCollectionPage() {
   const outstandingTotal = rentData.filter((r) => r.status !== "Paid").reduce((sum, r) => sum + r.outstanding, 0);
   const overdueCount = rentData.filter((r) => r.status === "Overdue" || r.status === "In Arrears").length;
   const collectionRate = totalRent > 0 ? Math.round((paidTotal / totalRent) * 100) : 0;
-  const unmatchedCount = 3;
+
+  const statCards = [
+    { label: "Expected", value: `£${totalRent.toLocaleString()}`, icon: "ri-money-pound-circle-line", color: "bg-[#C28A78]", sub: `${filtered.length} payments`, interactive: true },
+    { label: "Received", value: `£${paidTotal.toLocaleString()}`, icon: "ri-check-double-line", color: "bg-[#7A9A7E]", sub: `${collectionRate}% collected`, interactive: true },
+    { label: "Outstanding", value: `£${outstandingTotal.toLocaleString()}`, icon: "ri-error-warning-line", color: "bg-[#C46868]", sub: `${overdueCount} overdue`, interactive: true },
+    { label: "Collection Rate", value: `${collectionRate}%`, icon: "ri-bar-chart-2-line", color: "bg-[#3B82F6]", sub: "This month", interactive: true },
+    isDemo
+      ? { label: "Unmatched", value: "3", icon: "ri-link-unlink", color: "bg-[#F59E0B]", sub: "Sample count (demo only)", interactive: true }
+      : { label: "Unmatched", value: "—", icon: "ri-link-unlink", color: "bg-[#F59E0B]", sub: "No matching data on this page", interactive: false },
+  ];
 
   if (loading) {
     return (
@@ -433,6 +472,29 @@ export default function RentCollectionPage() {
     );
   }
 
+  if (loadFailed) {
+    return (
+      <DashboardShell>
+        <div className="flex items-center justify-center py-20">
+          <div className="bg-white rounded-xl border border-[#D5D9D5] px-6 py-8 max-w-md w-full text-center">
+            <div className="w-12 h-12 bg-[#F1F5F9] rounded-full flex items-center justify-center mx-auto mb-4">
+              <i className="ri-error-warning-line text-[#C46868] text-xl"></i>
+            </div>
+            <h2 className="text-base font-semibold text-[#3A3F3A]">Rent records couldn’t be loaded</h2>
+            <p className="text-sm text-[#687068] mt-2">Reload the page and try again.</p>
+            <button
+              onClick={() => window.location.reload()}
+              className="mt-5 inline-flex items-center gap-2 bg-[#C28A78] hover:bg-[#143828] text-white font-medium px-5 py-2.5 rounded-lg whitespace-nowrap transition-colors"
+            >
+              <i className="ri-refresh-line text-sm"></i>
+              Reload
+            </button>
+          </div>
+        </div>
+      </DashboardShell>
+    );
+  }
+
   return (
     <DashboardShell>
       <div className="space-y-6">
@@ -440,6 +502,7 @@ export default function RentCollectionPage() {
           <div>
             <h1 className="text-2xl font-bold text-[#3A3F3A]">Rent Collection</h1>
             <p className="text-sm text-[#687068] mt-1">{filtered.length} payments this month · {collectionRate}% collected · {overdueCount} overdue</p>
+            <p className="text-sm text-[#687068] mt-1">Track rent and record payments received outside LetHub. This page doesn’t collect rent.</p>
           </div>
           <div className="flex items-center gap-2">
             {isPathInLaunchScope("/dashboard/open-banking") && (
@@ -459,21 +522,17 @@ export default function RentCollectionPage() {
         </div>
 
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-          {[
-            { label: "Expected", value: `£${totalRent.toLocaleString()}`, icon: "ri-money-pound-circle-line", color: "bg-[#C28A78]", sub: `${filtered.length} payments` },
-            { label: "Received", value: `£${paidTotal.toLocaleString()}`, icon: "ri-check-double-line", color: "bg-[#7A9A7E]", sub: `${collectionRate}% collected` },
-            { label: "Outstanding", value: `£${outstandingTotal.toLocaleString()}`, icon: "ri-error-warning-line", color: "bg-[#C46868]", sub: `${overdueCount} overdue` },
-            { label: "Collection Rate", value: `${collectionRate}%`, icon: "ri-bar-chart-2-line", color: "bg-[#3B82F6]", sub: "This month" },
-            { label: "Unmatched", value: unmatchedCount.toString(), icon: "ri-link-unlink", color: "bg-[#F59E0B]", sub: "Needs review" },
-          ].map((stat) => (
+          {statCards.map((stat) => (
             <div
               key={stat.label}
               onClick={() => {
+                if (!stat.interactive) return;
                 if (stat.label === "Outstanding") setActiveFilter("Overdue");
                 else if (stat.label === "Received") setActiveFilter("Paid");
-                else if (stat.label === "Unmatched" && isPathInLaunchScope("/dashboard/open-banking")) window.location.href = "/dashboard/open-banking";
+                else if (stat.label === "Unmatched" && isDemo && isPathInLaunchScope("/dashboard/open-banking")) window.location.href = "/dashboard/open-banking";
               }}
-              className="bg-white rounded-xl border border-[#D5D9D5] p-4 flex items-center gap-3 cursor-pointer hover:shadow-sm transition-shadow"
+              aria-disabled={!stat.interactive}
+              className={`bg-white rounded-xl border border-[#D5D9D5] p-4 flex items-center gap-3 transition-shadow ${stat.interactive ? "cursor-pointer hover:shadow-sm" : ""}`}
             >
               <div className={`w-10 h-10 ${stat.color} rounded-lg flex items-center justify-center flex-shrink-0`}>
                 <i className={`${stat.icon} text-white text-base`}></i>
@@ -487,12 +546,23 @@ export default function RentCollectionPage() {
           ))}
         </div>
 
-        <FinancialActionCentre
-          actions={financialActions}
-          onAction={(item) => {
-            if (item.id === "fa1") { setShowRecordModal(true); }
-          }}
-        />
+        {isDemo && financialActions.length > 0 ? (
+          <div className="space-y-2">
+            <p className="text-xs font-medium text-[#687068]">Sample payment actions (demo only)</p>
+            <FinancialActionCentre
+              actions={financialActions}
+              onAction={(item) => {
+                if (item.id === "fa1") { setShowRecordModal(true); }
+              }}
+            />
+          </div>
+        ) : isDemo ? null : (
+          <div className="bg-white rounded-xl border border-[#D5D9D5] px-5 py-4">
+            <p className="text-sm text-[#687068]">
+              Payment alerts aren’t available on this page. Review the payment records below for their recorded status.
+            </p>
+          </div>
+        )}
 
         <div className="bg-white rounded-xl border border-[#D5D9D5] overflow-hidden">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 px-5 py-4 border-b border-[#D5D9D5]">
@@ -719,11 +789,23 @@ export default function RentCollectionPage() {
                       setDetailTab("history");
                       fetchTenantPaymentHistory(selectedTenant.tenantId, selectedTenant.tenant);
                     }}
-                    className={`px-4 py-2 rounded-full text-xs font-medium transition-colors whitespace-nowrap ${detailTab === "history" ? "bg-[#C28A78] text-white" : "text-[#687068] hover:text-[#3A3F3A]"}`}
+                    disabled={!selectedTenant.tenantId}
+                    title={!selectedTenant.tenantId ? "No lead tenant linked to this payment" : "View payment history"}
+                    aria-label={!selectedTenant.tenantId ? "No lead tenant linked to this payment" : "View payment history"}
+                    className={`px-4 py-2 rounded-full text-xs font-medium transition-colors whitespace-nowrap ${detailTab === "history" ? "bg-[#C28A78] text-white" : "text-[#687068] hover:text-[#3A3F3A]"} ${!selectedTenant.tenantId ? "opacity-50 cursor-not-allowed hover:text-[#687068]" : ""}`}
                   >
                     Payment History
                   </button>
                 </div>
+
+                {!selectedTenant.tenantId && (
+                  <div className="flex items-start gap-2 p-3 bg-[#FBF9F4] rounded-xl">
+                    <div className="w-4 h-4 flex items-center justify-center flex-shrink-0 mt-0.5">
+                      <i className="ri-information-line text-[#94A3B8] text-sm"></i>
+                    </div>
+                    <p className="text-xs text-[#687068]">No lead tenant linked to this payment, so tenant payment history is unavailable.</p>
+                  </div>
+                )}
 
                 {detailTab === "overview" && (
                   <>
@@ -795,7 +877,14 @@ export default function RentCollectionPage() {
 
                 {detailTab === "history" && (
                   <>
-                    {detailHistoryLoading ? (
+                    {!selectedTenant.tenantId ? (
+                      <div className="text-center py-12">
+                        <div className="w-12 h-12 bg-[#F1F5F9] rounded-full flex items-center justify-center mx-auto mb-3">
+                          <i className="ri-history-line text-[#94A3B8] text-xl"></i>
+                        </div>
+                        <p className="text-sm text-[#94A3B8]">No lead tenant linked to this payment</p>
+                      </div>
+                    ) : detailHistoryLoading ? (
                       <div className="flex items-center justify-center py-12">
                         <div className="w-6 h-6 border-2 border-[#C28A78] border-t-transparent rounded-full animate-spin"></div>
                         <span className="ml-2 text-sm text-[#687068]">Loading payment history...</span>
@@ -844,6 +933,7 @@ export default function RentCollectionPage() {
                   <i className="ri-close-line text-[#687068]"></i>
                 </button>
               </div>
+              <p className="text-xs text-[#687068] mb-4">Only record rent you’ve already received. This won’t charge the tenant.</p>
               <div className="space-y-4">
                 <div className="relative">
                   <label className="text-xs font-medium text-[#687068] mb-1.5 block">Tenant / Property</label>
@@ -925,7 +1015,7 @@ export default function RentCollectionPage() {
                   </div>
                 </div>
                 <div>
-                  <label className="text-xs font-medium text-[#687068] mb-1.5 block">Payment Method</label>
+                  <label className="text-xs font-medium text-[#687068] mb-1.5 block">Method used for this payment</label>
                   <div className="grid grid-cols-3 gap-2">
                     {["Bank Transfer", "Direct Debit", "Standing Order", "Cash", "Card", "Other"].map((m) => (
                       <button

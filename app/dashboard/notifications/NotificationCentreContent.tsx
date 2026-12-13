@@ -9,6 +9,11 @@ import {
   notificationEventLabels,
   eventIcons,
   eventColors,
+  inboxTypeColor,
+  inboxTypeIcon,
+  inboxTypeLabel,
+  isTenantRequestType,
+  resolveInboxType,
   getDefaultPreferences,
   getChannelStats,
 } from "./NotificationCentreData";
@@ -26,7 +31,7 @@ export default function NotificationCentreContent() {
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [preferences, setPreferences] = useState<NotificationPreference[]>(getDefaultPreferences());
   const [activeTab, setActiveTab] = useState<Tab>("inbox");
-  const [filterType, setFilterType] = useState<"all" | "unread" | "action_required" | NotificationEventType>("all");
+  const [filterType, setFilterType] = useState<"all" | "unread" | "action_required" | "tenant_requests" | NotificationEventType>("all");
   const [channelFilter, setChannelFilter] = useState<"all" | "push" | "email">("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [toast, setToast] = useState<string | null>(null);
@@ -46,7 +51,7 @@ export default function NotificationCentreContent() {
   }, []);
 
   const unreadCount = notifications.filter((n) => !n.isRead).length;
-  const actionRequired = notifications.filter((n) => n.type === "compliance_expiry" || n.type === "rent_overdue" || n.type === "quote_awaiting").filter((n) => !n.isRead);
+  const actionRequired = notifications.filter((n) => { const t = resolveInboxType(n); return t === "compliance_expiry" || t === "rent_overdue" || t === "quote_awaiting"; }).filter((n) => !n.isRead);
   const deliveryProblems = 0;
 
   const showToast = (msg: string) => { setToast(msg); if (toastTimerRef.current) clearTimeout(toastTimerRef.current); toastTimerRef.current = setTimeout(() => setToast(null), 2500); };
@@ -55,7 +60,7 @@ export default function NotificationCentreContent() {
     { label: "Action Required", value: actionRequired.length, icon: "ri-error-warning-line", color: "#EF4444", bg: "bg-[#EF4444]/10", filter: "action_required" as const },
     { label: "Unread", value: unreadCount, icon: "ri-mail-unread-line", color: "#3B82F6", bg: "bg-[#3B82F6]/10", filter: "unread" as const },
     { label: "Delivery Problems", value: deliveryProblems, icon: "ri-alert-line", color: "#F59E0B", bg: "bg-[#F59E0B]/10", filter: "all" as const },
-    { label: "System", value: notifications.filter((n) => n.type === "maintenance_update").length, icon: "ri-settings-3-line", color: "#8B5CF6", bg: "bg-[#8B5CF6]/10", filter: "all" as const },
+    { label: "System", value: notifications.filter((n) => resolveInboxType(n) === "maintenance_update").length, icon: "ri-settings-3-line", color: "#8B5CF6", bg: "bg-[#8B5CF6]/10", filter: "all" as const },
   ];
 
   const filteredNotifications = useMemo(() => {
@@ -64,9 +69,11 @@ export default function NotificationCentreContent() {
     if (filterType === "unread") {
       filtered = filtered.filter((n) => !n.isRead);
     } else if (filterType === "action_required") {
-      filtered = filtered.filter((n) => n.type === "compliance_expiry" || n.type === "rent_overdue" || n.type === "quote_awaiting");
+      filtered = filtered.filter((n) => { const t = resolveInboxType(n); return t === "compliance_expiry" || t === "rent_overdue" || t === "quote_awaiting"; });
+    } else if (filterType === "tenant_requests") {
+      filtered = filtered.filter((n) => isTenantRequestType(resolveInboxType(n)));
     } else if (filterType !== "all") {
-      filtered = filtered.filter((n) => n.type === filterType);
+      filtered = filtered.filter((n) => resolveInboxType(n) === filterType);
     }
 
     if (channelFilter !== "all") {
@@ -212,8 +219,8 @@ export default function NotificationCentreContent() {
                     onClick={() => markRead(n.id)}
                     className="flex items-center gap-3 px-5 py-3 hover:bg-[#FBF9F4] transition-colors block"
                   >
-                    <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style={{ backgroundColor: eventColors[n.type] + "14" }}>
-                      <i className={`${eventIcons[n.type]} text-sm`} style={{ color: eventColors[n.type] }}></i>
+                    <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style={{ backgroundColor: inboxTypeColor(resolveInboxType(n)) + "14" }}>
+                      <i className={`${inboxTypeIcon(resolveInboxType(n))} text-sm`} style={{ color: inboxTypeColor(resolveInboxType(n)) }}></i>
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium text-[#3A3F3A]">{n.title}</p>
@@ -244,6 +251,7 @@ export default function NotificationCentreContent() {
               <button onClick={() => setFilterType("all")} className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${filterType === "all" ? "bg-white text-[#3A3F3A] shadow-sm" : "text-[#687068]"}`}>All</button>
               <button onClick={() => setFilterType("unread")} className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${filterType === "unread" ? "bg-white text-[#3A3F3A] shadow-sm" : "text-[#687068]"}`}>Unread</button>
               <button onClick={() => setFilterType("action_required")} className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${filterType === "action_required" ? "bg-white text-[#3A3F3A] shadow-sm" : "text-[#687068]"}`}>Action Required</button>
+              <button onClick={() => setFilterType(filterType === "tenant_requests" ? "all" : "tenant_requests")} className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${filterType === "tenant_requests" ? "bg-white text-[#3A3F3A] shadow-sm" : "text-[#687068]"}`}>Tenant Requests</button>
               {eventTypes.slice(0, 4).map((et) => (
                 <button
                   key={et}
@@ -269,11 +277,11 @@ export default function NotificationCentreContent() {
                 >
                   <div
                     className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
-                    style={{ backgroundColor: eventColors[n.type] + "14" }}
+                    style={{ backgroundColor: inboxTypeColor(resolveInboxType(n)) + "14" }}
                   >
                     <i
-                      className={`${eventIcons[n.type]} text-lg`}
-                      style={{ color: eventColors[n.type] }}
+                      className={`${inboxTypeIcon(resolveInboxType(n))} text-lg`}
+                      style={{ color: inboxTypeColor(resolveInboxType(n)) }}
                     ></i>
                   </div>
                   <div className="flex-1 min-w-0">
@@ -290,13 +298,13 @@ export default function NotificationCentreContent() {
                       </div>
                       <div className="flex items-center gap-2 flex-shrink-0">
                         <span
-                          className="text-[11px] px-2 py-1 rounded-full font-medium capitalize whitespace-nowrap"
+                          className="text-[11px] px-2 py-1 rounded-full font-medium whitespace-nowrap"
                           style={{
-                            backgroundColor: eventColors[n.type] + "14",
-                            color: eventColors[n.type],
+                            backgroundColor: inboxTypeColor(resolveInboxType(n)) + "14",
+                            color: inboxTypeColor(resolveInboxType(n)),
                           }}
                         >
-                          {notificationEventLabels[n.type]}
+                          {inboxTypeLabel(resolveInboxType(n))}
                         </span>
                       </div>
                     </div>

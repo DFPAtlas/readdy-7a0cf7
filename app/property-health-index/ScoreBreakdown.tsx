@@ -86,22 +86,15 @@ export function ScoreBreakdownSection() {
               <p className="text-sm text-white/60 mt-3 leading-relaxed">
                 Each dimension contributes a percentage to the final score. Gas safety and maintenance carry the highest weight because they represent the greatest regulatory and tenant-welfare risk. The algorithm normalises scores across properties to make benchmarking meaningful.
               </p>
-              <div className="flex items-center gap-6 mt-6">
-                <div className="text-center">
-                  <p className="text-2xl font-bold text-white">500+</p>
-                  <p className="text-xs text-white/40">Properties scored</p>
-                </div>
-                <div className="text-center">
-                  <p className="text-2xl font-bold text-[#10B981]">+12%</p>
-                  <p className="text-xs text-white/40">Avg improvement</p>
-                </div>
-                <div className="text-center">
-                  <p className="text-2xl font-bold text-white">82</p>
-                  <p className="text-xs text-white/40">Avg PHI score</p>
-                </div>
-              </div>
             </div>
-            <div className="space-y-4">
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <span className="text-xs font-semibold text-white/70">Sample scores by dimension</span>
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-white/60 bg-white/10 border border-white/15 rounded-full px-2.5 py-1">
+                  Illustrative example
+                </span>
+              </div>
+              <div className="space-y-4">
               {DIMENSIONS.slice(0, 5).map((dim) => {
                 const weights = [20, 20, 25, 25, 10]
                 const idx = DIMENSIONS.indexOf(dim)
@@ -122,6 +115,10 @@ export function ScoreBreakdownSection() {
                   </div>
                 )
               })}
+              </div>
+              <p className="text-[10px] text-white/40 mt-4">
+                Example values only — not measured portfolio results.
+              </p>
             </div>
           </div>
         </div>

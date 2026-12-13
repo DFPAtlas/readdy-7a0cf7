@@ -10,6 +10,10 @@ import { isDemoAccount, showDemoBlockedMessage } from "@/lib/demoMode";
 import { showRlsError } from "@/lib/rlsErrorHandler";
 import PropertyHealthScoreCard from "@/components/property/PropertyHealthScoreCard";
 import { reportLoadError } from "@/lib/loadError";
+import {
+  PROPERTY_SAVE_FAILED_MESSAGE,
+  runPropertyInsert,
+} from "@/lib/portfolioPropertyCreate";
 
 interface Property {
   id: string;
@@ -262,21 +266,30 @@ export default function PortfolioPage() {
         setSaving(false);
         return;
       }
-      const { error } = await supabase.from("properties").insert({
-        line1: form.line1,
-        city: form.city,
-        postcode: form.postcode,
-        nation: form.nation,
-        bedrooms: form.bedrooms,
-        is_hmo: form.is_hmo,
-        is_furnished: false,
-        landlord_id: landlord.id,
-      });
-      if (error) {
-        if (!showRlsError(error, "properties")) {
-          showToast("Failed to add property: " + error.message);
+      const outcome = await runPropertyInsert(async () =>
+        supabase.from("properties").insert({
+          line1: form.line1,
+          city: form.city,
+          postcode: form.postcode,
+          nation: form.nation,
+          bedrooms: form.bedrooms,
+          is_hmo: form.is_hmo,
+          is_furnished: false,
+          landlord_id: landlord.id,
+        })
+      );
+      if (outcome.status === "returned_error") {
+        if (!showRlsError(outcome.error, "properties")) {
+          showToast(
+            "Failed to add property: " + (outcome.message || "unknown error")
+          );
         }
         setSaving(false);
+        return;
+      }
+      if (outcome.status === "thrown") {
+        setSaving(false);
+        showToast(PROPERTY_SAVE_FAILED_MESSAGE);
         return;
       }
       setAddModalOpen(false);
@@ -286,8 +299,7 @@ export default function PortfolioPage() {
       fetchProperties();
     } catch {
       setSaving(false);
-      showToast("Database not connected — property saved locally");
-      setAddModalOpen(false);
+      showToast(PROPERTY_SAVE_FAILED_MESSAGE);
     }
   };
 
@@ -451,7 +463,13 @@ export default function PortfolioPage() {
         <div className="bg-white rounded-xl border border-[#D5D9D5] p-4">
           <div className="flex items-center gap-3 flex-wrap">
             <span className="text-sm font-semibold text-[#3A3F3A] mr-2 whitespace-nowrap">Quick Actions</span>
-            <button onClick={() => setAddModalOpen(true)} className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-[#C28A78]/10 text-[#C28A78] hover:bg-[#C28A78]/20 transition-colors whitespace-nowrap">
+            <button
+              onClick={() => {
+                if (demoMode) { showDemoBlockedMessage(); return; }
+                setAddModalOpen(true);
+              }}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-[#C28A78]/10 text-[#C28A78] hover:bg-[#C28A78]/20 transition-colors whitespace-nowrap"
+            >
               <i className="ri-add-line text-sm"></i> Add Property
             </button>
             <Link href="/dashboard/import" className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-[#3B82F6]/10 text-[#3B82F6] hover:bg-[#3B82F6]/20 transition-colors whitespace-nowrap">

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import BrandLogo from "@/components/BrandLogo";
 import { useRecoverySession } from "@/components/auth/useRecoverySession";
 import { RECOVERY_LINK_ERROR, RECOVERY_SESSION_ERROR } from "@/lib/authRecovery";
 
@@ -63,7 +64,7 @@ export default function ResetPasswordPage() {
     <div className="min-h-screen flex items-center justify-center bg-[#FBF9F4] py-8">
       <div className="w-full max-w-md p-8">
         <div className="text-center mb-8">
-          <Link href="/" className="font-['Pacifico'] text-3xl text-[#C28A78] inline-block">LetHub</Link>
+          <BrandLogo href="/" size="lg" tone="navy" />
           <h1 className="text-2xl font-bold text-[#3A3F3A] mt-4">Set new password</h1>
           <p className="text-sm text-[#687068] mt-1">Choose a new password for your account</p>
         </div>

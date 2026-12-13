@@ -4,6 +4,7 @@ import { Suspense, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
+import BrandLogo from "@/components/BrandLogo";
 
 const plans = {
   starter: { name: "Starter", monthly: 29, annual: 24 },
@@ -131,7 +132,7 @@ function RegisterForm() {
 
   if (accountReady) {
     return (
-      <StatusCard icon="ri-user-check-line" title="Your account is ready">
+      <StatusCard icon="ri-user-follow-line" title="Your account is ready">
         <p>Your profile was created securely, but checkout was not completed.</p>
         {error && <p className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
         <Link href={`/dashboard/billing?plan=${planSlug}&billing=${billingCycle}`} className="mt-6 inline-block w-full rounded-lg bg-[#C28A78] py-3 font-medium text-white">Continue to billing</Link>
@@ -143,7 +144,7 @@ function RegisterForm() {
     <div className="min-h-screen bg-[#FBF9F4] px-4 py-10">
       <div className="mx-auto max-w-2xl">
         <div className="text-center">
-          <Link href="/" className="font-['Pacifico'] text-3xl text-[#C28A78]">LetHub</Link>
+          <BrandLogo href="/" size="lg" tone="navy" />
           <h1 className="mt-4 text-2xl font-bold text-[#3A3F3A]">Create your account</h1>
           <p className="mt-1 text-sm text-[#687068]">Your plan becomes active only after secure Stripe Checkout.</p>
         </div>

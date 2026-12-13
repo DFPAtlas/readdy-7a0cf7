@@ -381,15 +381,8 @@ export default function InspectionsPage() {
       setShowScheduleModal(false);
       setSchedPropertyId("");
       setSchedNotes("");
-      if (startNow) {
-        router.push(`/dashboard/inspections/${id}/conduct`);
-        return;
-      }
       setReloadKey((k) => k + 1);
-      setToastMessage("Inspection scheduled.");
-      setShowSuccessToast(true);
-      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-      toastTimerRef.current = setTimeout(() => setShowSuccessToast(false), 3000);
+      router.push(`/dashboard/inspections/conduct?id=${id}`);
     } catch (err) {
       const message = err && typeof err === "object" && "message" in err && typeof err.message === "string" ? err.message : "";
       setSchedError(message ? `Couldn't save the inspection: ${message}` : "Couldn't save the inspection. Try again.");
@@ -630,7 +623,7 @@ export default function InspectionsPage() {
                           <div className="flex items-center justify-end gap-2">
                             {item.status === "Scheduled" && (
                               <Link
-                                href={`/dashboard/inspections/${item.id}/conduct`}
+                                href={`/dashboard/inspections/conduct?id=${item.id}`}
                                 className="text-xs font-medium text-[#C28A78] hover:underline"
                               >
                                 Start
@@ -638,7 +631,7 @@ export default function InspectionsPage() {
                             )}
                             {item.status === "In Progress" && (
                               <Link
-                                href={`/dashboard/inspections/${item.id}/conduct`}
+                                href={`/dashboard/inspections/conduct?id=${item.id}`}
                                 className="text-xs font-medium text-[#D4A85C] hover:underline"
                               >
                                 Continue
@@ -662,7 +655,7 @@ export default function InspectionsPage() {
                             )}
                             {item.status === "Completed" && !demoMode && (
                               <Link
-                                href={`/dashboard/inspections/${item.id}/report`}
+                                href={`/dashboard/inspections/report?id=${item.id}`}
                                 className="text-xs font-medium text-[#C28A78] hover:underline"
                               >
                                 Report
@@ -761,12 +754,12 @@ export default function InspectionsPage() {
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-white/20 text-white border border-white/30">{inspection.type}</span>
                   {!demoMode && (inspection.status === "Scheduled" || inspection.status === "In Progress") && (
-                    <Link href={`/dashboard/inspections/${inspection.id}/conduct`} className="text-xs font-semibold text-white border border-white/30 bg-white/20 hover:bg-white/30 px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap">
+                    <Link href={`/dashboard/inspections/conduct?id=${inspection.id}`} className="text-xs font-semibold text-white border border-white/30 bg-white/20 hover:bg-white/30 px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap">
                       <i className="ri-play-line mr-1"></i>{inspection.status === "Scheduled" ? "Start" : "Continue"}
                     </Link>
                   )}
                   {!demoMode && (
-                    <Link href={`/dashboard/inspections/${inspection.id}/report`} className="text-xs font-semibold text-white border border-white/30 bg-white/20 hover:bg-white/30 px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap">
+                    <Link href={`/dashboard/inspections/report?id=${inspection.id}`} className="text-xs font-semibold text-white border border-white/30 bg-white/20 hover:bg-white/30 px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap">
                       <i className="ri-file-text-line mr-1"></i>Report
                     </Link>
                   )}
@@ -897,7 +890,7 @@ export default function InspectionsPage() {
                   </div>
                   <div>
                     <h3 className="text-base font-bold text-white">Schedule Inspection</h3>
-                    <p className="text-xs text-white/70">Book it for later, or start it now on this device</p>
+                    <p className="text-xs text-white/70">Pick a date and go straight into the room checklist</p>
                   </div>
                 </div>
                 <button onClick={() => setShowScheduleModal(false)} className="w-8 h-8 flex items-center justify-center rounded-lg bg-white/20 hover:bg-white/30 transition-colors" aria-label="Close">
@@ -999,19 +992,8 @@ export default function InspectionsPage() {
                   className="flex-1 py-3 text-sm font-semibold text-white bg-[#7A9A7E] rounded-xl hover:bg-[#143828] transition-colors whitespace-nowrap flex items-center justify-center gap-2 disabled:opacity-60"
                 >
                   <i className="ri-calendar-check-line text-sm"></i>
-                  {schedSaving ? "Saving…" : "Schedule"}
+                  {schedSaving ? "Saving…" : "Save & open checklist"}
                 </button>
-                {!demoMode && (
-                  <button
-                    type="button"
-                    onClick={() => void submitSchedule(true)}
-                    disabled={schedSaving}
-                    className="flex-1 py-3 text-sm font-semibold text-[#5A7A5E] border-2 border-[#7A9A7E] rounded-xl hover:bg-[#7A9A7E]/10 transition-colors whitespace-nowrap flex items-center justify-center gap-2 disabled:opacity-60"
-                  >
-                    <i className="ri-play-line text-sm"></i>
-                    Start now
-                  </button>
-                )}
                 <button
                   type="button"
                   onClick={() => setShowScheduleModal(false)}

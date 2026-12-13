@@ -5,7 +5,6 @@ import Link from "next/link"
 import DashboardShell from "@/components/DashboardShell"
 import { useEntitlements } from "@/lib/useEntitlements"
 import { isDemoAccount } from "@/lib/demoMode"
-import { supabase } from "@/lib/supabaseClient"
 import { rentSchedules, RentSchedule, scheduleStatusBadge, scheduleStatusLabel, frequencyLabel } from "./RentData"
 
 export default function RentSchedulePage() {
@@ -13,8 +12,8 @@ export default function RentSchedulePage() {
   const [statusFilter, setStatusFilter] = useState("All")
   const [statusDropdown, setStatusDropdown] = useState(false)
   const [scheduleList, setScheduleList] = useState<RentSchedule[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const [demoResolved, setDemoResolved] = useState(false)
+  const [isDemo, setIsDemo] = useState(false)
   const [createModalOpen, setCreateModalOpen] = useState(false)
   const [editModalOpen, setEditModalOpen] = useState<RentSchedule | null>(null)
   const [pauseConfirm, setPauseConfirm] = useState<RentSchedule | null>(null)
@@ -59,67 +58,11 @@ export default function RentSchedulePage() {
   }, []);
 
   useEffect(() => {
-    if (isDemoAccount()) {
-      setScheduleList(rentSchedules)
-      setLoading(false)
-      return
-    }
-    fetchData()
+    const demo = isDemoAccount()
+    setIsDemo(demo)
+    if (demo) setScheduleList(rentSchedules)
+    setDemoResolved(true)
   }, [])
-
-  async function fetchData() {
-    setLoading(true)
-    setError(null)
-    try {
-      const { data: payments, error: payErr } = await supabase
-        .from("rent_payments")
-        .select("*, tenancies(rent_amount, rent_period, status, start_date, end_date)")
-        .order("due_date", { ascending: false })
-
-      if (payErr) throw payErr
-
-      const { data: properties, error: propErr } = await supabase
-        .from("properties")
-        .select("id, line1, city, postcode")
-
-      if (propErr) throw propErr
-
-      const propMap = new Map((properties || []).map((p: any) => [p.id, p]))
-
-      const mapped: RentSchedule[] = (payments || []).map((p: any) => {
-        const prop = propMap.get(p.property_id)
-        const tenancy = p.tenancies
-        return {
-          id: p.id,
-          propertyName: prop ? `${prop.line1}, ${prop.city}` : "Unknown Property",
-          propertyId: p.property_id,
-          tenantName: "Tenant",
-          tenantId: p.tenant_id,
-          ownerName: "Owner",
-          ownerId: "",
-          tenancyRef: p.reference || `RENT-${p.id?.slice(0, 8) || ""}`,
-          tenancyId: p.tenancy_id,
-          rentAmount: tenancy ? Number(tenancy.rent_amount) : Number(p.amount),
-          frequency: "monthly",
-          dueDay: p.due_date ? new Date(p.due_date).getDate() : 1,
-          nextDueDate: p.due_date ? new Date(p.due_date).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "—",
-          tenancyStatus: tenancy?.status || "—",
-          scheduleStatus: p.status === "paid" ? "active" : p.status === "overdue" ? "paused" : "active",
-          depositAmount: 0,
-          depositScheme: "—",
-          paymentMethod: p.method || "—",
-          lastPaidDate: p.paid_date ? new Date(p.paid_date).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : null,
-          lastPaidAmount: p.status === "paid" ? Number(p.amount) : null,
-        }
-      })
-
-      setScheduleList(mapped)
-    } catch (e: any) {
-      setError(e.message || "Failed to load rent data")
-    } finally {
-      setLoading(false)
-    }
-  }
 
   const handleCreate = () => {
     if (!formData.propertyName || !formData.rentAmount) return
@@ -211,30 +154,48 @@ export default function RentSchedulePage() {
     totalMonthlyRent: scheduleList.filter((s) => s.scheduleStatus === "active" && s.frequency === "monthly").reduce((sum, s) => sum + s.rentAmount, 0),
   }
 
-  if (loading) {
+  if (!demoResolved) {
     return (
       <DashboardShell>
         <div className="flex items-center justify-center py-32">
           <div className="text-center">
             <div className="w-10 h-10 border-2 border-[#C28A78] border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
-            <p className="text-sm text-[#687068]">Loading rent schedules...</p>
+            <p className="text-sm text-[#687068]">Loading...</p>
           </div>
         </div>
       </DashboardShell>
     )
   }
 
-  if (error) {
+  if (!isDemo) {
     return (
       <DashboardShell>
-        <div className="flex items-center justify-center py-32">
-          <div className="text-center max-w-md">
-            <div className="w-12 h-12 bg-[#C46868]/10 rounded-full flex items-center justify-center mx-auto mb-4">
-              <i className="ri-error-warning-line text-[#C46868] text-xl"></i>
+        <div className="space-y-6">
+          <div>
+            <h1 className="text-2xl font-bold text-[#3A3F3A]">Rent Schedule</h1>
+            <p className="text-sm text-[#687068] mt-1">Rent schedule management</p>
+          </div>
+
+          <div className="bg-white rounded-xl border border-[#D5D9D5] p-8 lg:p-10">
+            <div className="max-w-2xl">
+              <div className="w-12 h-12 bg-[#C28A78]/15 rounded-xl flex items-center justify-center mb-4">
+                <i className="ri-calendar-schedule-line text-[#C28A78] text-xl"></i>
+              </div>
+              <h2 className="text-lg font-semibold text-[#3A3F3A] mb-2">Rent schedule management isn’t available yet.</h2>
+              <p className="text-sm text-[#687068] leading-relaxed">
+                You can review the rent payments that have been recorded for your tenancies in Rent Collection. Rent
+                schedules can’t be created, edited, paused or ended here yet.
+              </p>
+              <Link
+                href="/dashboard/rent-collection"
+                className="inline-flex items-center gap-2 mt-6 px-5 py-2.5 bg-[#C28A78] hover:bg-[#143828] text-white text-sm font-medium rounded-lg transition-colors whitespace-nowrap"
+              >
+                <div className="w-4 h-4 flex items-center justify-center">
+                  <i className="ri-arrow-right-line text-sm"></i>
+                </div>
+                Go to Rent Collection
+              </Link>
             </div>
-            <p className="text-sm font-medium text-[#3A3F3A] mb-1">Failed to load rent data</p>
-            <p className="text-xs text-[#687068] mb-4">{error}</p>
-            <button onClick={fetchData} className="px-4 py-2 text-sm font-medium text-white bg-[#C28A78] rounded-lg hover:bg-[#143828] whitespace-nowrap">Retry</button>
           </div>
         </div>
       </DashboardShell>
@@ -262,6 +223,15 @@ export default function RentSchedulePage() {
             </div>
             Create Schedule
           </button>
+        </div>
+
+        <div className="flex items-start gap-3 bg-[#FBF9F4] border border-[#D5D9D5] rounded-xl px-4 py-3">
+          <div className="w-5 h-5 flex items-center justify-center flex-shrink-0 mt-0.5">
+            <i className="ri-information-line text-[#C28A78] text-base"></i>
+          </div>
+          <p className="text-sm text-[#687068]">
+            Sample rent schedules (demo only). Changes are temporary and aren’t saved.
+          </p>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">

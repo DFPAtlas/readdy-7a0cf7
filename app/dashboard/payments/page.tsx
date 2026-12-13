@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useRef } from "react"
+import { useState, useEffect } from "react"
 import Link from "next/link"
 import DashboardShell from "@/components/DashboardShell"
 import FinancialActionCentre from "@/components/dashboard/FinancialActionCentre"
@@ -38,21 +38,11 @@ export default function PaymentsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [activeView, setActiveView] = useState<"rent" | "billing">("rent")
-  const [recordModalOpen, setRecordModalOpen] = useState(false)
   const [detailOpen, setDetailOpen] = useState<PaymentRecord | null>(null)
-  const [markPaidConfirm, setMarkPaidConfirm] = useState<PaymentRecord | null>(null)
-  const [markWaivedConfirm, setMarkWaivedConfirm] = useState<PaymentRecord | null>(null)
-  const [toast, setToast] = useState<string | null>(null)
-  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [methodDropdown, setMethodDropdown] = useState(false)
-  const [financialActions] = useState<FinancialActionItem[]>(demoFinancialActions)
-  const { isReadOnly } = useEntitlements()
-
-  const showToast = (msg: string) => {
-    setToast(msg);
-    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = setTimeout(() => setToast(null), 3000);
-  }
+  const [showDemoPaymentAlerts, setShowDemoPaymentAlerts] = useState(false)
+  const [demoDataset, setDemoDataset] = useState(false)
+  useEntitlements()
 
   useEffect(() => {
     const handleClick = (e: MouseEvent) => {
@@ -63,14 +53,10 @@ export default function PaymentsPage() {
   }, [])
 
   useEffect(() => {
-    return () => {
-      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    };
-  }, []);
-
-  useEffect(() => {
     if (isDemoAccount()) {
       setPaymentList(payments)
+      setDemoDataset(true)
+      setShowDemoPaymentAlerts(true)
       setLoading(false)
       return
     }
@@ -97,21 +83,22 @@ export default function PaymentsPage() {
 
       const mapped: PaymentRecord[] = (rp || []).map((r: any) => {
         const prop = propMap.get(r.property_id)
+        const storedReference = typeof r.reference === "string" ? r.reference.trim() : ""
         return {
           id: r.id,
           propertyName: prop ? `${prop.line1}, ${prop.city}` : "Unknown Property",
           propertyId: r.property_id,
-          tenantName: "Tenant",
+          tenantName: "",
           tenantId: r.tenant_id,
-          tenancyRef: r.reference || `RENT-${r.id?.slice(0, 8)}`,
+          tenancyRef: "",
           tenancyId: r.tenancy_id,
-          ownerName: "Owner",
+          ownerName: "",
           amountDue: Number(r.amount),
           amountPaid: r.status === "paid" ? Number(r.amount) : 0,
           outstanding: r.status === "paid" ? 0 : Number(r.amount),
           paymentDate: r.paid_date ? new Date(r.paid_date).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : null,
           paymentMethod: r.method || "",
-          reference: r.reference || "",
+          reference: storedReference,
           status: (r.status === "paid" ? "paid" : r.status === "overdue" ? "overdue" : "due") as any,
           month: r.due_date ? new Date(r.due_date).toLocaleDateString("en-GB", { month: "short", year: "numeric" }) : "—",
           notes: r.notes || "",
@@ -131,33 +118,15 @@ export default function PaymentsPage() {
     }
   }
 
-  const handleMarkPaid = (payment: PaymentRecord) => {
-    setPaymentList((prev) =>
-      prev.map((p) =>
-        p.id === payment.id
-          ? { ...p, status: "paid" as const, amountPaid: p.amountDue, outstanding: 0, paymentDate: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) }
-          : p
-      )
-    )
-    setMarkPaidConfirm(null)
-    showToast("Payment marked as received")
-  }
-
-  const handleMarkWaived = (payment: PaymentRecord) => {
-    setPaymentList((prev) =>
-      prev.map((p) =>
-        p.id === payment.id ? { ...p, status: "waived" as const, outstanding: 0 } : p
-      )
-    )
-    setMarkWaivedConfirm(null)
-    showToast("Payment written off")
-  }
-
   const filteredPayments = paymentList.filter((p) => {
-    const matchesSearch =
-      p.propertyName.toLowerCase().includes(search.toLowerCase()) ||
-      p.tenantName.toLowerCase().includes(search.toLowerCase()) ||
-      p.tenancyRef.toLowerCase().includes(search.toLowerCase())
+    const term = search.trim().toLowerCase()
+    const matchesSearch = demoDataset
+      ? p.propertyName.toLowerCase().includes(search.toLowerCase()) ||
+        p.tenantName.toLowerCase().includes(search.toLowerCase()) ||
+        p.tenancyRef.toLowerCase().includes(search.toLowerCase())
+      : term === "" ||
+        p.propertyName.toLowerCase().includes(term) ||
+        (p.reference || "").toLowerCase().includes(term)
     if (statusFilter === "All") return matchesSearch
     return matchesSearch && p.status === statusFilter
   })
@@ -208,18 +177,9 @@ export default function PaymentsPage() {
           <div>
             <h1 className="text-2xl font-bold text-[#3A3F3A]">Payment Tracking</h1>
             <p className="text-sm text-[#687068] mt-1">{stats.total} rent payments · {stats.paidCount} received · {stats.overdueCount} overdue</p>
+            <p className="text-xs text-[#94A3B8] mt-2">This page shows payment records. Use Rent Collection to record rent already received elsewhere.</p>
           </div>
-          <DemoHelperTip id="payments-overview" title="Payment Tracking">Record and track rent payments across your portfolio. Mark payments as received, monitor outstanding balances and review subscription billing events.</DemoHelperTip>
-          <button
-            onClick={() => {
-              if (isReadOnly) { alert("Your 14-day trial has ended. Upgrade your plan to continue using this feature."); return; }
-              setRecordModalOpen(true)
-            }}
-            className="bg-[#C28A78] hover:bg-[#143828] text-white font-medium px-5 py-2.5 rounded-lg whitespace-nowrap transition-colors flex items-center gap-2"
-          >
-            <i className="ri-add-line text-sm"></i>
-            Record Payment
-          </button>
+          <DemoHelperTip id="payments-overview" title="Payment Tracking">Track rent payments and outstanding balances across your portfolio. This page is a read-only view of payment records; use Rent Collection to record rent received elsewhere.</DemoHelperTip>
         </div>
 
         <div className="flex items-center gap-2">
@@ -265,7 +225,17 @@ export default function PaymentsPage() {
               ))}
             </div>
 
-            <FinancialActionCentre actions={financialActions} />
+            {showDemoPaymentAlerts ? (
+              <div className="space-y-3">
+                <div className="flex items-center gap-2">
+                  <i className="ri-information-line text-[#C28A78] text-sm"></i>
+                  <p className="text-xs font-semibold text-[#C28A78]">Sample payment alerts (demo only)</p>
+                </div>
+                <FinancialActionCentre actions={demoFinancialActions} />
+              </div>
+            ) : (
+              <p className="text-sm text-[#687068]">Payment alerts aren’t available on this page. Check the payment records below for their current status.</p>
+            )}
 
             <div className="flex flex-col sm:flex-row gap-3">
               <div className="flex-1 flex items-center gap-2 px-3 py-2 border border-[#D5D9D5] rounded-lg bg-white">
@@ -274,7 +244,7 @@ export default function PaymentsPage() {
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search by property, tenant, reference..."
+                  placeholder={demoDataset ? "Search by property, tenant, reference..." : "Search by property or payment reference..."}
                   className="flex-1 text-sm text-[#3A3F3A] placeholder:text-[#94A3B8] outline-none bg-transparent"
                 />
               </div>
@@ -313,9 +283,15 @@ export default function PaymentsPage() {
                             <Link href={`/dashboard/portfolio/${p.propertyId}`} className="text-sm font-medium text-[#3A3F3A] hover:text-[#C28A78] transition-colors">
                               {p.propertyName}
                             </Link>
-                            <p className="text-xs text-[#94A3B8]">{p.tenancyRef}</p>
+                            {demoDataset ? (
+                              <p className="text-xs text-[#94A3B8]">{p.tenancyRef}</p>
+                            ) : (
+                              <p className="text-xs text-[#94A3B8]">
+                                {p.reference ? `Payment reference: ${p.reference}` : "No payment reference recorded"}
+                              </p>
+                            )}
                           </td>
-                          <td className="px-5 py-4 hidden md:table-cell text-[#687068]">{p.tenantName}</td>
+                          <td className="px-5 py-4 hidden md:table-cell text-[#687068]">{p.tenantName || "Not available"}</td>
                           <td className="px-5 py-4 text-right">
                             <p className="text-sm font-medium text-[#3A3F3A]">£{p.amountPaid.toLocaleString()}</p>
                             {p.status !== "paid" && p.status !== "waived" && (
@@ -334,9 +310,6 @@ export default function PaymentsPage() {
                               <button onClick={() => setDetailOpen(p)} className="w-7 h-7 flex items-center justify-center rounded hover:bg-[#F1F5F9] transition-colors" title="View">
                                 <i className="ri-eye-line text-[#687068] text-xs"></i>
                               </button>
-                              {(p.status === "due" || p.status === "overdue") && (
-                                <button onClick={() => setMarkPaidConfirm(p)} className="px-2.5 py-1 text-xs font-medium text-[#7A9A7E] bg-[#7A9A7E]/5 rounded-lg hover:bg-[#7A9A7E]/10 transition-colors whitespace-nowrap">Mark Received</button>
-                              )}
                             </div>
                           </td>
                         </tr>
@@ -407,7 +380,9 @@ export default function PaymentsPage() {
                 </div>
                 <div>
                   <h3 className="font-semibold text-[#3A3F3A]">{detailOpen.propertyName}</h3>
-                  <p className="text-xs text-[#687068]">{detailOpen.tenancyRef} · {detailOpen.month}</p>
+                  <p className="text-xs text-[#687068]">
+                    {demoDataset ? detailOpen.tenancyRef : detailOpen.reference ? `Payment reference: ${detailOpen.reference}` : "No payment reference recorded"} · {detailOpen.month}
+                  </p>
                 </div>
               </div>
               <button onClick={() => setDetailOpen(null)} className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-[#F1F5F9]">
@@ -430,86 +405,28 @@ export default function PaymentsPage() {
                 </div>
               </div>
               <div className="space-y-2">
-                {[
+                {(demoDataset ? [
                   { label: "Tenant", value: detailOpen.tenantName },
                   { label: "Payment Date", value: detailOpen.paymentDate || "—" },
                   { label: "Payment Method", value: detailOpen.paymentMethod || "—" },
                   { label: "Reference", value: detailOpen.reference || "—" },
                   { label: "Status", value: statusLabel(detailOpen.status) },
-                ].map((row) => (
+                ] : [
+                  { label: "Tenant", value: detailOpen.tenantName || "Not available" },
+                  { label: "Tenancy Reference", value: detailOpen.tenancyRef || "Not available" },
+                  { label: "Payment Reference", value: detailOpen.reference || "—" },
+                  { label: "Payment Date", value: detailOpen.paymentDate || "—" },
+                  { label: "Payment Method", value: detailOpen.paymentMethod || "—" },
+                  { label: "Status", value: statusLabel(detailOpen.status) },
+                ]).map((row) => (
                   <div key={row.label} className="flex items-center justify-between p-3 bg-[#FBF9F4] rounded-xl">
                     <span className="text-xs text-[#94A3B8]">{row.label}</span>
                     <span className="text-sm font-medium text-[#3A3F3A]">{row.value}</span>
                   </div>
                 ))}
               </div>
-              {detailOpen.status !== "paid" && detailOpen.status !== "waived" && (
-                <div className="flex gap-3">
-                  <button onClick={() => { setDetailOpen(null); setMarkPaidConfirm(detailOpen) }} className="flex-1 py-3 text-sm font-medium text-white bg-[#7A9A7E] rounded-xl hover:bg-[#059669] transition-colors whitespace-nowrap">
-                    <i className="ri-check-line mr-1"></i>Mark as Received
-                  </button>
-                </div>
-              )}
             </div>
           </div>
-        </div>
-      )}
-
-      {markPaidConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/50" onClick={() => setMarkPaidConfirm(null)} />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 text-center">
-            <div className="w-12 h-12 bg-[#7A9A7E]/10 rounded-full flex items-center justify-center mx-auto mb-4">
-              <i className="ri-check-double-line text-[#7A9A7E] text-xl"></i>
-            </div>
-            <h3 className="text-lg font-semibold text-[#3A3F3A] mb-2">Mark as Received?</h3>
-            <p className="text-sm text-[#687068] mb-4">{markPaidConfirm.tenantName} — {markPaidConfirm.propertyName}<br /><span className="text-xs">£{markPaidConfirm.amountDue} · {markPaidConfirm.month}</span></p>
-            <div className="flex gap-3">
-              <button onClick={() => setMarkPaidConfirm(null)} className="flex-1 text-sm font-medium text-[#687068] py-2.5 rounded-lg border border-[#D5D9D5] hover:bg-[#F1F5F9]">Cancel</button>
-              <button onClick={() => handleMarkPaid(markPaidConfirm)} className="flex-1 bg-[#7A9A7E] text-white text-sm font-medium py-2.5 rounded-lg hover:bg-[#059669]">Confirm</button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {recordModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/50" onClick={() => setRecordModalOpen(false)} />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg p-6">
-            <div className="flex items-center justify-between mb-5">
-              <h3 className="text-lg font-semibold text-[#3A3F3A]">Record Payment</h3>
-              <button onClick={() => setRecordModalOpen(false)} className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-[#F1F5F9]">
-                <i className="ri-close-line text-[#94A3B8]"></i>
-              </button>
-            </div>
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-[#3A3F3A] mb-1.5">Property</label>
-                <input type="text" placeholder="e.g. Rose Court Flat 2A" className="w-full px-3 py-2.5 border border-[#D5D9D5] rounded-lg text-sm text-[#3A3F3A] placeholder:text-[#94A3B8] outline-none focus:border-[#C28A78] bg-white" />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-[#3A3F3A] mb-1.5">Amount (£)</label>
-                  <input type="text" placeholder="e.g. 1850" className="w-full px-3 py-2.5 border border-[#D5D9D5] rounded-lg text-sm text-[#3A3F3A] placeholder:text-[#94A3B8] outline-none focus:border-[#C28A78] bg-white" />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-[#3A3F3A] mb-1.5">Payment Date</label>
-                  <input type="date" className="w-full px-3 py-2.5 border border-[#D5D9D5] rounded-lg text-sm text-[#3A3F3A] outline-none focus:border-[#C28A78] bg-white" />
-                </div>
-              </div>
-              <div className="flex items-center gap-3 pt-2">
-                <button onClick={() => { setRecordModalOpen(false); showToast("Payment recorded"); }} className="flex-1 bg-[#C28A78] text-white text-sm font-medium px-5 py-2.5 rounded-lg hover:bg-[#143828] transition-colors">Record Payment</button>
-                <button onClick={() => setRecordModalOpen(false)} className="flex-1 text-sm font-medium text-[#687068] border border-[#D5D9D5] py-2.5 rounded-lg hover:bg-[#F1F5F9]">Cancel</button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {toast && (
-        <div className="fixed bottom-6 right-6 z-50 bg-[#3A3F3A] text-white text-sm font-medium px-4 py-3 rounded-lg shadow-lg flex items-center gap-2">
-          <i className="ri-check-line text-[#7A9A7E]"></i>
-          {toast}
         </div>
       )}
     </DashboardShell>

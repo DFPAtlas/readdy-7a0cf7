@@ -12,6 +12,7 @@ export interface MaintenanceJobListItem {
   priority: string;
   contractor: string;
   targetDate: string;
+  targetDateIso?: string | null;
   reportedDate: string;
   estimatedCost?: string;
   nextAction?: string;

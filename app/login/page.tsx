@@ -9,6 +9,7 @@ import { canAccessDashboardPath, getRoleHome, normaliseRole, type AppRole } from
 import { safeInternalPath } from "@/lib/auth";
 import EmailOtpLogin from "@/components/auth/EmailOtpLogin";
 import { logSecurityEvent } from "@/lib/securityEvents";
+import BrandLogo from "@/components/BrandLogo";
 
 // Return the user to the page they were sent here from (middleware adds
 // ?next=), if their role is allowed to open it.
@@ -159,7 +160,7 @@ export default function LoginPage() {
     <div className="min-h-screen flex items-center justify-center bg-[#FBF9F4] py-8">
       <div className="w-full max-w-md p-8">
         <div className="text-center mb-8">
-          <Link href="/" className="font-['Pacifico'] text-3xl text-[#C28A78] inline-block">LetHub</Link>
+          <BrandLogo href="/" size="lg" tone="navy" />
           <h1 className="text-2xl font-bold text-[#3A3F3A] mt-4">Welcome back</h1>
           <p className="text-sm text-[#687068] mt-1">Sign in to your LetHub account</p>
         </div>

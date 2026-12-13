@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { triggerInstallPrompt } from "@/components/PWAInstallPrompt";
+import { BRAND_LOGO_SRC } from "@/components/BrandLogo";
 
 const roles = [
   { id: "agent", label: "Agent", icon: "ri-briefcase-line", color: "bg-[#C28A78]", desc: "Manage properties & tenants" },
@@ -26,10 +27,8 @@ export default function MobileRolePage() {
     <div className="min-h-screen bg-[#C28A78] flex flex-col items-center justify-center px-6 relative">
       <div className="h-8"></div>
 
-      <div className="w-20 h-20 bg-white rounded-2xl flex items-center justify-center mb-6 shadow-lg">
-        <span className="brand-wordmark text-2xl text-[#C28A78]">
-          logo
-        </span>
+      <div className="w-20 h-20 bg-white rounded-2xl flex items-center justify-center mb-6 shadow-lg overflow-hidden p-2">
+        <img src={BRAND_LOGO_SRC} alt="LetHub" className="h-full w-full object-contain" />
       </div>
 
       <h1 className="text-2xl font-bold text-white mb-1">LetHub</h1>

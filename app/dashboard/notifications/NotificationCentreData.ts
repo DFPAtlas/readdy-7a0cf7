@@ -8,6 +8,14 @@ export type NotificationEventType =
   | "document_uploaded"
   | "portal_invite";
 
+export type TenantRequestType =
+  | "pet_request_approved"
+  | "pet_request_refused"
+  | "mod_request_approved"
+  | "mod_request_refused";
+
+export type NotificationInboxType = NotificationEventType | TenantRequestType;
+
 export type DeliveryChannel = "email" | "push" | "sms";
 
 export interface NotificationItem {
@@ -15,6 +23,7 @@ export interface NotificationItem {
   title: string;
   body: string;
   type: NotificationEventType;
+  inboxType?: NotificationInboxType;
   isRead: boolean;
   actionUrl: string;
   channel: DeliveryChannel;
@@ -65,6 +74,40 @@ export const eventColors: Record<NotificationEventType, string> = {
   document_uploaded: "#06B6D4",
   portal_invite: "#EC4899",
 };
+
+export const tenantRequestInboxTypes: TenantRequestType[] = [
+  "pet_request_approved",
+  "pet_request_refused",
+  "mod_request_approved",
+  "mod_request_refused",
+];
+
+export function isTenantRequestType(value: string | null | undefined): value is TenantRequestType {
+  return typeof value === "string" && (tenantRequestInboxTypes as string[]).includes(value);
+}
+
+export function resolveInboxType(item: { type: NotificationEventType; inboxType?: NotificationInboxType | null }): NotificationInboxType {
+  return item.inboxType ?? item.type;
+}
+
+const tenantRequestInboxMeta: Record<TenantRequestType, { label: string; icon: string; color: string }> = {
+  pet_request_approved: { label: "Pet request approved", icon: "ri-check-double-line", color: "#10B981" },
+  pet_request_refused: { label: "Pet request refused", icon: "ri-close-circle-line", color: "#EF4444" },
+  mod_request_approved: { label: "Modification request approved", icon: "ri-home-gear-line", color: "#0F766E" },
+  mod_request_refused: { label: "Modification request refused", icon: "ri-forbid-2-line", color: "#B45309" },
+};
+
+export function inboxTypeLabel(type: NotificationInboxType): string {
+  return isTenantRequestType(type) ? tenantRequestInboxMeta[type].label : notificationEventLabels[type];
+}
+
+export function inboxTypeIcon(type: NotificationInboxType): string {
+  return isTenantRequestType(type) ? tenantRequestInboxMeta[type].icon : eventIcons[type];
+}
+
+export function inboxTypeColor(type: NotificationInboxType): string {
+  return isTenantRequestType(type) ? tenantRequestInboxMeta[type].color : eventColors[type];
+}
 
 export const seedNotifications: NotificationItem[] = [
   {
