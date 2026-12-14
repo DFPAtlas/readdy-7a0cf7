@@ -935,45 +935,49 @@ export default function TenantDashboardPage() {
                 <h2 className="font-semibold text-[#3A3F3A]">How to Pay</h2>
               </div>
             </div>
-            <div className="p-5 space-y-4">
-              <div className="bg-[#FBF9F4] rounded-xl p-4">
-                <p className="text-xs font-medium text-[#687068] mb-2">Bank Transfer</p>
-                <div className="space-y-2 text-sm">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[#94A3B8]">Sort Code</span>
-                    <span className="font-medium text-[#3A3F3A]">20-10-53</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[#94A3B8]">Account</span>
-                    <span className="font-medium text-[#3A3F3A]">33841605</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[#94A3B8]">Reference</span>
-                    <span className="font-medium text-[#3A3F3A]">{tenancy.ref}</span>
-                  </div>
-                </div>
-              </div>
-              <div className="bg-[#FBF9F4] rounded-xl p-4">
-                <p className="text-xs font-medium text-[#687068] mb-2">Payment Details</p>
-                <div className="space-y-2 text-sm">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[#94A3B8]">Amount</span>
-                    <span className="font-medium text-[#3A3F3A]">{tenancy.rentAmount}</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[#94A3B8]">Due Day</span>
-                    <span className="font-medium text-[#3A3F3A]">1st of each month</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[#94A3B8]">Next Due</span>
-                    <span className="font-medium text-[#3A3F3A]">{tenancy.nextPaymentDue}</span>
+            {demoMode ? (
+              <div className="p-5 space-y-4">
+                <div className="bg-[#FBF9F4] rounded-xl p-4">
+                  <p className="text-xs font-medium text-[#687068] mb-2">Bank Transfer</p>
+                  <div className="space-y-2 text-sm">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[#94A3B8]">Sort Code</span>
+                      <span className="font-medium text-[#3A3F3A]">20-10-53</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[#94A3B8]">Account</span>
+                      <span className="font-medium text-[#3A3F3A]">33841605</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[#94A3B8]">Reference</span>
+                      <span className="font-medium text-[#3A3F3A]">{tenancy.ref}</span>
+                    </div>
                   </div>
                 </div>
+                <div className="bg-[#FBF9F4] rounded-xl p-4">
+                  <p className="text-xs font-medium text-[#687068] mb-2">Payment Details</p>
+                  <div className="space-y-2 text-sm">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[#94A3B8]">Amount</span>
+                      <span className="font-medium text-[#3A3F3A]">{tenancy.rentAmount}</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[#94A3B8]">Due Day</span>
+                      <span className="font-medium text-[#3A3F3A]">1st of each month</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[#94A3B8]">Next Due</span>
+                      <span className="font-medium text-[#3A3F3A]">{tenancy.nextPaymentDue}</span>
+                    </div>
+                  </div>
+                </div>
+                <div className="text-xs text-[#687068] leading-relaxed">
+                  Payments should be made by the 1st of each month. If you experience any difficulty, please contact your property manager.
+                </div>
               </div>
-              <div className="text-xs text-[#687068] leading-relaxed">
-                Payments should be made by the 1st of each month. If you experience any difficulty, please contact your property manager.
-              </div>
-            </div>
+            ) : (
+              <p className="p-5 text-sm text-[#687068]">Payment instructions are unavailable here. Confirm payment details and due dates with your letting agent.</p>
+            )}
           </div>
         </div>
 
@@ -1161,27 +1165,31 @@ export default function TenantDashboardPage() {
               <div className="px-5 py-4 border-b border-[#D5D9D5]">
                 <h2 className="font-semibold text-[#3A3F3A]">Property Manager</h2>
               </div>
-              <div className="p-5">
-                <div className="flex items-center gap-4 mb-4">
-                  <div className="w-14 h-14 rounded-full bg-[#C28A78]/20 flex items-center justify-center flex-shrink-0">
-                    <i className="ri-user-3-line text-[#C28A78] text-2xl"></i>
+              {demoMode ? (
+                <div className="p-5">
+                  <div className="flex items-center gap-4 mb-4">
+                    <div className="w-14 h-14 rounded-full bg-[#C28A78]/20 flex items-center justify-center flex-shrink-0">
+                      <i className="ri-user-3-line text-[#C28A78] text-2xl"></i>
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium text-[#3A3F3A]">Sarah Williams</p>
+                      <p className="text-xs text-[#687068]">Property Manager</p>
+                    </div>
                   </div>
-                  <div>
-                    <p className="text-sm font-medium text-[#3A3F3A]">Sarah Williams</p>
-                    <p className="text-xs text-[#687068]">Property Manager</p>
+                  <div className="space-y-2">
+                    <a href="mailto:sarah.williams@agency.com" className="flex items-center gap-2 text-sm text-[#687068] hover:text-[#C28A78] transition-colors">
+                      <i className="ri-mail-line text-sm"></i>
+                      sarah.williams@agency.com
+                    </a>
+                    <a href="tel:+442071234567" className="flex items-center gap-2 text-sm text-[#687068] hover:text-[#C28A78] transition-colors">
+                      <i className="ri-phone-line text-sm"></i>
+                      020 7123 4567
+                    </a>
                   </div>
                 </div>
-                <div className="space-y-2">
-                  <a href="mailto:sarah.williams@agency.com" className="flex items-center gap-2 text-sm text-[#687068] hover:text-[#C28A78] transition-colors">
-                    <i className="ri-mail-line text-sm"></i>
-                    sarah.williams@agency.com
-                  </a>
-                  <a href="tel:+442071234567" className="flex items-center gap-2 text-sm text-[#687068] hover:text-[#C28A78] transition-colors">
-                    <i className="ri-phone-line text-sm"></i>
-                    020 7123 4567
-                  </a>
-                </div>
-              </div>
+              ) : (
+                <p className="p-5 text-sm text-[#687068]">Property manager contact details are unavailable here.</p>
+              )}
             </div>
 
             <div className="bg-white rounded-xl border border-[#D5D9D5] overflow-hidden">
@@ -1193,23 +1201,27 @@ export default function TenantDashboardPage() {
                   <h2 className="font-semibold text-[#3A3F3A]">Inspection Notices</h2>
                 </div>
               </div>
-              <div className="divide-y divide-[#D5D9D5]">
-                {[
-                  { id: "i1", type: "Routine Inspection", date: "12 Aug 2026", status: "Scheduled" },
-                  { id: "i2", type: "Gas Safety Check", date: "3 Jul 2026", status: "Scheduled" },
-                  { id: "i3", type: "Routine Inspection", date: "15 Mar 2026", status: "Completed" },
-                ].map((notice) => (
-                  <div key={notice.id} className="flex items-start gap-3 px-5 py-3.5">
-                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${notice.status === "Scheduled" ? "bg-[#3B82F6]/10" : "bg-[#7A9A7E]/10"}`}>
-                      <i className={`${notice.status === "Scheduled" ? "ri-calendar-line text-[#3B82F6]" : "ri-check-line text-[#7A9A7E]"} text-sm`}></i>
+              {demoMode ? (
+                <div className="divide-y divide-[#D5D9D5]">
+                  {[
+                    { id: "i1", type: "Routine Inspection", date: "12 Aug 2026", status: "Scheduled" },
+                    { id: "i2", type: "Gas Safety Check", date: "3 Jul 2026", status: "Scheduled" },
+                    { id: "i3", type: "Routine Inspection", date: "15 Mar 2026", status: "Completed" },
+                  ].map((notice) => (
+                    <div key={notice.id} className="flex items-start gap-3 px-5 py-3.5">
+                      <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${notice.status === "Scheduled" ? "bg-[#3B82F6]/10" : "bg-[#7A9A7E]/10"}`}>
+                        <i className={`${notice.status === "Scheduled" ? "ri-calendar-line text-[#3B82F6]" : "ri-check-line text-[#7A9A7E]"} text-sm`}></i>
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium text-[#3A3F3A]">{notice.type}</p>
+                        <p className="text-xs text-[#687068]">{notice.date} · {notice.status}</p>
+                      </div>
                     </div>
-                    <div>
-                      <p className="text-sm font-medium text-[#3A3F3A]">{notice.type}</p>
-                      <p className="text-xs text-[#687068]">{notice.date} · {notice.status}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="p-5 text-sm text-[#687068]">Inspection schedules are unavailable here. Check Messages &amp; Notices for updates from your agency.</p>
+              )}
             </div>
 
             <div className="bg-white rounded-xl border border-[#D5D9D5] overflow-hidden">
