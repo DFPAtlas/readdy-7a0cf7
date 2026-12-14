@@ -162,6 +162,7 @@ export default function TenantDashboardPage() {
   const [tenantMsgDetail, setTenantMsgDetail] = useState<any>(null);
   const [sessionReady, setSessionReady] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [startupError, setStartupError] = useState(false);
   const [demoMode, setDemoMode] = useState(false);
   const [tenancyEndRaw, setTenancyEndRaw] = useState<Date | null>(null);
   const [tenancyId, setTenancyId] = useState<string | null>(null);
@@ -217,8 +218,21 @@ export default function TenantDashboardPage() {
       return;
     }
 
+    const controller = new AbortController();
+    let overviewReady = false;
+    const deadline = window.setTimeout(() => {
+      controller.abort();
+      if (overviewReady) {
+        reportLoadError("dashboard:details", { message: "Some tenant portal details timed out." });
+      } else {
+        setStartupError(true);
+      }
+    }, 15000);
+
     const init = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+      if (controller.signal.aborted) return;
+      if (sessionError) throw sessionError;
       if (!session) {
         window.location.href = "/tenant/login";
         return;
@@ -229,8 +243,10 @@ export default function TenantDashboardPage() {
         .select("id, tenant_id, is_active")
         .eq("profile_id", session.user.id)
         .eq("is_active", true)
+        .abortSignal(controller.signal)
         .maybeSingle();
-      reportLoadError("dashboard:access", accessLoadError);
+      if (controller.signal.aborted) return;
+      if (accessLoadError) throw accessLoadError;
 
       if (!access) {
         await supabase.auth.signOut();
@@ -240,8 +256,9 @@ export default function TenantDashboardPage() {
 
       const tenantId = (access as any).tenant_id;
 
-      const { data: tenant, error: tenantLoadError } = await supabase.from("tenants").select("id, full_name, email, phone, emergency_contact_name, emergency_contact_phone, emergency_contact_relation").eq("id", tenantId).maybeSingle();
-      reportLoadError("dashboard:tenant", tenantLoadError);
+      const { data: tenant, error: tenantLoadError } = await supabase.from("tenants").select("id, full_name, email, phone, emergency_contact_name, emergency_contact_phone, emergency_contact_relation").eq("id", tenantId).abortSignal(controller.signal).maybeSingle();
+      if (controller.signal.aborted) return;
+      if (tenantLoadError) throw tenantLoadError;
       if (tenant) {
         const t = tenant as any;
         setTenantName(t.full_name || "");
@@ -258,8 +275,9 @@ export default function TenantDashboardPage() {
       const { data: parties, error: partiesLoadError } = await supabase
         .from("tenancy_parties")
         .select("tenancy_id, tenant_id, is_lead")
-        .eq("tenant_id", tenantId);
-      reportLoadError("dashboard:parties", partiesLoadError);
+        .eq("tenant_id", tenantId).abortSignal(controller.signal);
+      if (controller.signal.aborted) return;
+      if (partiesLoadError) throw partiesLoadError;
 
       const partyTenancyIds = (parties || []).map((p: any) => p.tenancy_id).filter(Boolean);
 
@@ -268,8 +286,9 @@ export default function TenantDashboardPage() {
         const { data: tenancyRows, error: tenancyRowsLoadError } = await supabase
           .from("tenancies")
           .select("id, property_id, rent_amount, rent_period, deposit_amount, deposit_scheme, start_date, end_date, status, regime, term_type, is_periodic, assured_type, last_rent_increase_date")
-          .in("id", partyTenancyIds);
-        reportLoadError("dashboard:tenancyRows", tenancyRowsLoadError);
+          .in("id", partyTenancyIds).abortSignal(controller.signal);
+        if (controller.signal.aborted) return;
+          if (tenancyRowsLoadError) throw tenancyRowsLoadError;
         const rows = (tenancyRows || []) as any[];
         ten = rows.find((row) => row.status === "active") || rows[0] || null;
       }
@@ -289,14 +308,8 @@ export default function TenantDashboardPage() {
         if (tn.end_date) setTenancyEndRaw(new Date(tn.end_date));
         setTenancyId(tn.id);
         setPropertyId(tn.property_id || null);
-        const { data: petReqs, error: petReqsLoadError } = await supabase.from("pet_requests").select("id, description, status, decided_on, refusal_reason, created_at").eq("tenancy_id", tn.id).order("created_at", { ascending: false });
-        reportLoadError("dashboard:petReqs", petReqsLoadError);
-        if (petReqs) setPetRequests(petReqs);
-        const { data: modReqs, error: modReqsLoadError } = await supabase.from("modification_requests").select("id, modification_type, description, status, decided_on, refusal_reason, created_at").eq("tenancy_id", tn.id).order("created_at", { ascending: false });
-        reportLoadError("dashboard:modReqs", modReqsLoadError);
-        if (modReqs) setModRequests(modReqs);
-
-        const { data: prop, error: propLoadError } = await supabase.from("properties").select("line1, city, postcode").eq("id", tn.property_id).maybeSingle();
+        const { data: prop, error: propLoadError } = await supabase.from("properties").select("line1, city, postcode").eq("id", tn.property_id).abortSignal(controller.signal).maybeSingle();
+        if (controller.signal.aborted) return;
         reportLoadError("dashboard:prop", propLoadError);
         if (prop) {
           setProperty({
@@ -306,12 +319,31 @@ export default function TenantDashboardPage() {
           });
         }
 
-        const [{ data: maintTickets }, { data: rentPmts }, { data: notifs }, { data: tenancyDocs }] = await Promise.all([
-          supabase.from("maintenance_jobs").select("id, title, description, status, created_at").eq("tenancy_id", tn.id).order("created_at", { ascending: false }).limit(10),
-          supabase.from("rent_payments").select("id, amount, due_date, paid_date, status, method").eq("tenancy_id", tn.id).order("due_date", { ascending: false }).limit(12),
-          supabase.from("notifications").select("id, title, body, type, is_read, created_at, related_id, related_table").eq("profile_id", session.user.id).order("created_at", { ascending: false }).limit(10),
-          supabase.from("documents").select("id, kind, storage_path, issued_on, expires_on").or(`tenancy_id.eq.${tn.id},property_id.eq.${tn.property_id}`).order("issued_on", { ascending: false }),
+        overviewReady = true;
+        setSessionReady(true);
+        setLoading(false);
+
+        const [maintenance, rent, notifications, docs, pets, modifications] = await Promise.all([
+          supabase.from("maintenance_jobs").select("id, title, description, status, created_at").eq("tenancy_id", tn.id).order("created_at", { ascending: false }).limit(10).abortSignal(controller.signal),
+          supabase.from("rent_payments").select("id, amount, due_date, paid_date, status, method").eq("tenancy_id", tn.id).order("due_date", { ascending: false }).limit(12).abortSignal(controller.signal),
+          supabase.from("notifications").select("id, title, body, type, is_read, created_at, related_id, related_table").eq("profile_id", session.user.id).order("created_at", { ascending: false }).limit(10).abortSignal(controller.signal),
+          supabase.from("documents").select("id, kind, storage_path, issued_on, expires_on").or(`tenancy_id.eq.${tn.id},property_id.eq.${tn.property_id}`).order("issued_on", { ascending: false }).abortSignal(controller.signal),
+          supabase.from("pet_requests").select("id, description, status, decided_on, refusal_reason, created_at").eq("tenancy_id", tn.id).order("created_at", { ascending: false }).abortSignal(controller.signal),
+          supabase.from("modification_requests").select("id, modification_type, description, status, decided_on, refusal_reason, created_at").eq("tenancy_id", tn.id).order("created_at", { ascending: false }).abortSignal(controller.signal),
         ]);
+        if (controller.signal.aborted) return;
+        reportLoadError("dashboard:maintenance", maintenance.error);
+        reportLoadError("dashboard:rent", rent.error);
+        reportLoadError("dashboard:notifications", notifications.error);
+        reportLoadError("dashboard:documents", docs.error);
+        reportLoadError("dashboard:petReqs", pets.error);
+        reportLoadError("dashboard:modReqs", modifications.error);
+        if (pets.data) setPetRequests(pets.data);
+        if (modifications.data) setModRequests(modifications.data);
+        const { data: maintTickets } = maintenance;
+        const { data: rentPmts } = rent;
+        const { data: notifs } = notifications;
+        const { data: tenancyDocs } = docs;
 
         if (maintTickets && maintTickets.length > 0) {
           setTickets((maintTickets as any[]).map((m: any) => ({
@@ -391,7 +423,20 @@ export default function TenantDashboardPage() {
       setLoading(false);
     };
 
-    init();
+    void init().catch((error) => {
+      if (controller.signal.aborted) return;
+      if (overviewReady) {
+        reportLoadError("dashboard:details", error);
+      } else {
+        console.error("Tenant dashboard startup failed", error);
+        setStartupError(true);
+      }
+    }).finally(() => window.clearTimeout(deadline));
+
+    return () => {
+      window.clearTimeout(deadline);
+      controller.abort();
+    };
   }, []);
 
   useRealtimeSubscription({
@@ -419,14 +464,6 @@ export default function TenantDashboardPage() {
     document.addEventListener("click", handleClick);
     return () => document.removeEventListener("click", handleClick);
   }, []);
-
-  if (!sessionReady) {
-    return (
-      <div className="min-h-screen bg-[#FBF9F4] flex items-center justify-center">
-        <div className="w-8 h-8 border-2 border-[#C28A78] border-t-transparent rounded-full animate-spin"></div>
-      </div>
-    );
-  }
 
   const handleLogout = async () => {
     await supabase.auth.signOut();
@@ -676,10 +713,23 @@ export default function TenantDashboardPage() {
     }
   };
 
-  if (loading) {
+  if (startupError) {
+    return (
+      <main className="min-h-screen bg-[#FBF9F4] flex flex-col items-center justify-center gap-4 px-6 text-center">
+        <h1 className="text-xl font-semibold">We couldn’t load your tenant dashboard</h1>
+        <p role="alert">Try reloading the page. If the problem continues, contact your letting agent.</p>
+        <button type="button" className="rounded-lg border px-4 py-2" onClick={() => window.location.reload()}>
+          Reload dashboard
+        </button>
+      </main>
+    );
+  }
+
+  if (!sessionReady || loading) {
     return (
       <div className="min-h-screen bg-[#FBF9F4] flex items-center justify-center">
-        <div className="w-8 h-8 border-2 border-[#C28A78] border-t-transparent rounded-full animate-spin"></div>
+        <div className="w-8 h-8 border-2 border-[#C28A78] border-t-transparent rounded-full animate-spin" aria-hidden="true"></div>
+        <p role="status" className="ml-3">Loading your tenancy…</p>
       </div>
     );
   }
